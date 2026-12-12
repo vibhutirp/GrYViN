@@ -15,6 +15,7 @@ Nothing here can change the match: the API holds no team token and only reads
 files and a database written by the poller.
 """
 
+import hmac
 import json
 import os
 import sqlite3
@@ -26,6 +27,33 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 STALE_AFTER_POLLS = 4
 LONG_POLL_MAX_S = 30
 HISTORY_MAX_POINTS = 300
+# Paid access. When TRACKER_KEYS is set ("buyer:key,buyer:key" or bare keys),
+# every route outside FREE_ROUTES needs the key as ?key=..., an X-API-Key
+# header, or "Authorization: Bearer ...". Unset (local use), all routes stay open.
+FREE_ROUTES = {"/", "/brief", "/agent", "/clock", "/freshness", "/access"}
+SALES_NOTE = os.environ.get(
+    "TRACKER_SALES_NOTE",
+    "Paid access: see GrYViN's survey_intel listing on /v1/p2p/listings.")
+
+
+def load_access_keys(raw=None):
+    """{key: buyer} from TRACKER_KEYS. Empty means the API is open."""
+    raw = os.environ.get("TRACKER_KEYS", "") if raw is None else raw
+    keys = {}
+    for item in raw.split(","):
+        item = item.strip()
+        if item:
+            buyer, _, key = item.rpartition(":")
+            keys[key] = buyer or "buyer"
+    return keys
+
+
+def key_allowed(supplied, keys):
+    if not supplied:
+        return False
+    return any(hmac.compare_digest(supplied, k) for k in keys)
+
+
 # Used by /quote only while a market has no supply to calibrate against.
 DOCUMENTED_ELASTICITY = 0.65
 
@@ -411,6 +439,9 @@ JSON_ROUTES = {
 
 def serve(host, port, out_dir, db_path, interval):
     store = Store(out_dir, db_path, interval)
+    access_keys = load_access_keys()
+    if access_keys:
+        print(f"paid access on: {len(access_keys)} key(s); free routes {sorted(FREE_ROUTES)}", flush=True)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -432,6 +463,18 @@ def serve(host, port, out_dir, db_path, interval):
             url = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(url.query)
             path = url.path.rstrip("/") or "/"
+            if path == "/access":
+                return self.send_json({"paid": bool(access_keys), "free_routes": sorted(FREE_ROUTES),
+                                       "how_to_buy": SALES_NOTE,
+                                       "send_key_as": ["?key=KEY", "X-API-Key: KEY", "Authorization: Bearer KEY"]})
+            if access_keys and path not in FREE_ROUTES:
+                auth = self.headers.get("Authorization", "")
+                supplied = ((q.get("key") or [""])[0] or self.headers.get("X-API-Key", "")
+                            or (auth[7:].strip() if auth.startswith("Bearer ") else ""))
+                if not key_allowed(supplied, access_keys):
+                    return self.send_json({"error": "this route needs an access key",
+                                           "how_to_buy": SALES_NOTE,
+                                           "free_routes": sorted(FREE_ROUTES)}, 401)
             try:
                 if path == "/":
                     with open(os.path.join(out_dir, "status.html"), "rb") as f:

@@ -232,3 +232,6 @@ spacerace-docs/
 
 # Tracker output
 tracker/out/
+
+# sell_tracker state (buyer ids)
+tools/.sell_state.json
