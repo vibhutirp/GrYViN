@@ -1,30 +1,60 @@
 # Ascent guidance for bp_starter_lifter_mk1.
 # Python-subset VM source: no is/lambda/class/try/with/del, no //= %= **=.
 # Closed-loop throughout: every decision is a test on measured state, never a
-# timer. There is no auto-SECO -- the throttle 0.0 below is what puts us in orbit.
+# timer. The throttle 0.0 below is what puts us in orbit; the live 18.3 server
+# also ends the ascent itself after 2 s inside the insertion box, which is fine.
+#
+# Only five readings are required: r_m, v_radial_ms, v_tangential_ms,
+# stage_fuel_t, stage_idx. Every other key is read with telem.get and has a
+# derived or conservative fallback, because a missing key is a script_error at
+# T+0 (the first paid stand run died that way on body_mu_m3_s2).
 
 def step(telem, mem):
     r = telem["r_m"]
     # The live VM (schema 18.3.0) has no body_mu_m3_s2: derive mu from local
     # gravity, which is mu / r^2, and fall back to Earth's constant.
-    mu = telem.get("body_mu_m3_s2", 0.0)
+    mu = telem.get("body_mu_m3_s2", None)
     if mu == None or mu <= 0.0:
-        mu = telem.get("local_g_ms2", 0.0) * r * r
-    if mu <= 0.0:
-        mu = 3.986004418e14
-    rb = telem["body_radius_m"]
+        g_here = telem.get("local_g_ms2", None)
+        if g_here != None and g_here > 0.0:
+            mu = g_here * r * r
+        else:
+            mu = 3.986004418e14
     vr = telem["v_radial_ms"]
     vt = telem["v_tangential_ms"]
-    alt = telem["alt_m"]
-    q = telem["dyn_pressure_pa"]
-    qmax = telem["max_q_limit_pa"]
     fuel = telem["stage_fuel_t"]
     stage = telem["stage_idx"]
-    vrel_t = telem["v_rel_tangential_ms"]
-    v_air = telem["v_air_ms"]
+    rb = telem.get("body_radius_m", None)
+    if rb == None or rb <= 0.0:
+        rb = 6371000.0
+    alt = telem.get("alt_m", None)
+    if alt == None:
+        alt = r - rb
+    q = telem.get("dyn_pressure_pa", None)
+    if q == None:
+        q = 0.0
+    qmax = telem.get("max_q_limit_pa", None)
+    if qmax == None or qmax <= 0.0:
+        qmax = 52000.0
+    vrel_t = telem.get("v_rel_tangential_ms", None)
+    if vrel_t == None:
+        # Not sent: on the pad v_tangential is exactly the ground's rotation
+        # speed, so remember the first value and subtract it.
+        if mem.get("vrot", None) == None:
+            mem["vrot"] = vt
+        vrel_t = vt - mem["vrot"] * r / rb
+    v_air = telem.get("v_air_ms", None)
+    if v_air == None:
+        v_air = hypot(vr, vrel_t)
+    g_load = telem.get("g_load", None)
+    if g_load == None:
+        g_load = 0.0
+    fairing_on = telem.get("fairing_attached", None)
+    if fairing_on == None:
+        fairing_on = True
 
     # The spec floors the target at atm_top + 35 km before using it.
-    target_alt = telem["target_alt_m"]
+    target_alt = telem.get("target_alt_m", None)
     if target_alt == None:
         target_alt = 400000.0
     if target_alt < 145000.0:
@@ -68,7 +98,7 @@ def step(telem, mem):
     # --- staging and fairing -----------------------------------------------
     if fuel <= 0.4 and stage == 0:
         cmd["stage_sep"] = True
-    if telem["fairing_attached"] and alt > 100000.0 and q < 200.0:
+    if fairing_on and alt > 100000.0 and q < 200.0:
         cmd["fairing_jettison"] = True
 
     if alt < 300.0:
@@ -83,9 +113,9 @@ def step(telem, mem):
         thr = 0.62
     if q > 0.95 * qmax:
         thr = 0.40
-    if telem["g_load"] > 11.0:
+    if g_load > 11.0:
         thr = 0.55
-    if telem["g_load"] > 12.2:
+    if g_load > 12.2:
         thr = 0.35
     # Within 3% of circular speed: ease off so cutoff lands on a fine step.
     if alt > 150000.0 and vt * vt * r > 0.9409 * mu:
@@ -102,12 +132,12 @@ def step(telem, mem):
         # only bounds apoapsis from above). The old law could not cancel the
         # climb rate and let apoapsis run away on targets above 400 km.
         g_net = mu / (r * r) - vt * vt / r          # gravity not yet carried by speed
-        f_kn = telem.get("max_thrust_kn", 0.0)
-        m_t = telem.get("mass_t", 0.0)
-        if f_kn > 0.0 and m_t > 0.0:
+        f_kn = telem.get("max_thrust_kn", None)
+        m_t = telem.get("mass_t", None)
+        if f_kn != None and m_t != None and f_kn > 0.0 and m_t > 0.0:
             acc = thr * f_kn / m_t                  # kN / t = m/s^2
         else:
-            acc = telem["g_load"] * 9.80665         # measured, one step old
+            acc = g_load * 9.80665                  # measured, one step old
         if acc < 0.5:
             acc = 0.5
         # Climb rate that arrives at 230 km with none left (3 m/s^2 slow-down).

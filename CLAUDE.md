@@ -136,13 +136,20 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   only. Refresh that file from `GET /v1/schema` (free) before any paid run.
   `tools/hitl_flight.py --fire` now does the same check and refuses to send
   if a required key is missing live.
-- The controller requires (`telem[...]`): `r_m`, `body_radius_m`,
-  `v_radial_ms`, `v_tangential_ms`, `alt_m`, `dyn_pressure_pa`,
-  `max_q_limit_pa`, `stage_fuel_t`, `stage_idx`, `v_rel_tangential_ms`,
-  `v_air_ms`, `target_alt_m`, `fairing_attached`, `g_load`. All 14 are in the
-  live list, but none has been seen in a real trace yet. It reads
-  `max_thrust_kn` and `mass_t` with `telem.get(..., 0.0)`; if either is
-  absent or zero it steers on `g_load` and still reaches orbit.
+- The controller requires only five keys (`telem[...]`): `r_m`,
+  `v_radial_ms`, `v_tangential_ms`, `stage_fuel_t`, `stage_idx`. Every other
+  reading (`body_radius_m`, `alt_m`, `dyn_pressure_pa`, `max_q_limit_pa`,
+  `v_rel_tangential_ms`, `v_air_ms`, `g_load`, `fairing_attached`,
+  `target_alt_m`, `max_thrust_kn`, `mass_t`, `local_g_ms2`) is read with
+  `telem.get` and derived or defaulted if absent; the twin reaches orbit on
+  the five alone. All are in the live key list, but only `r_m` has been
+  proven present in a real run.
+- `docs/live_skill_v18.3.md` is the spec the live server serves. Its flight
+  physics constants match the twin. It differs from the 18.4 ICDs in three
+  ways that matter: no `body_mu_m3_s2`; pre-solved `apoapsis_m` /
+  `periapsis_m` are sent; and the server **auto-SECOs** after 4 consecutive
+  steps (2 s) inside the insertion box even while thrusting, so a real ascent
+  will report roughly 190 x 230 km rather than our own 200+ km cutoff.
 - Stage separation is commanded at <= 0.4 t of stage-one fuel, which is often
   0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
   not possible until that threshold and a booster program are added.

@@ -134,6 +134,64 @@ class FlightsOnLiveKeys(unittest.TestCase):
     def test_reaches_orbit_if_thrust_and_mass_are_missing_too(self):
         self.fly_all(without("max_thrust_kn", "mass_t"), seeds=(1,), winds=(6.22,))
 
+    REQUIRED = ("r_m", "v_radial_ms", "v_tangential_ms", "stage_fuel_t", "stage_idx")
+    TOLERATED = ("body_radius_m", "alt_m", "dyn_pressure_pa", "max_q_limit_pa",
+                 "v_rel_tangential_ms", "v_air_ms", "g_load", "fairing_attached",
+                 "target_alt_m", "max_thrust_kn", "mass_t", "local_g_ms2")
+
+    def test_only_five_keys_are_required(self):
+        self.assertEqual(required_keys(), set(self.REQUIRED))
+
+    def test_reaches_orbit_with_any_one_tolerated_key_missing(self):
+        for key in self.TOLERATED:
+            for name, plan in self.PLANS:
+                res = fly_traced(azimuth=plan["azimuth"], target_alt=plan["target_alt"], seed=2,
+                                 telem_filter=without(key))
+                self.assertTrue(res["ok"], "%s without %s" % (name, key))
+                self.assertLess(res["max_q_pa"], 52000.0, key)
+                self.assertLess(res["max_g"], 13.0, key)
+
+    def test_reaches_orbit_on_the_five_required_keys_alone(self):
+        def bare(telem):
+            return {k: telem[k] for k in self.REQUIRED}
+        self.fly_all(bare, seeds=(1, 2), winds=(0.0, 26.0))
+
+    def test_none_values_are_treated_as_missing(self):
+        def nulled(telem):
+            seen = only_live(telem)
+            for key in self.TOLERATED:
+                seen[key] = None
+            return seen
+        self.fly_all(nulled, seeds=(1,), winds=(6.22,))
+
+    def test_live_auto_seco_rule_would_also_report_success(self):
+        # v18.3: the server ends the ascent after 4 consecutive steps inside the
+        # insertion box even while thrusting. Check the box is entered and that
+        # apoapsis is then far below the tightest possible bound (4 x 145 km).
+        import math
+        for name, plan in self.PLANS:
+            state = {"run": 0, "hit": None}
+
+            def watch(telem, state=state):
+                r, vr, vt = telem["r_m"], telem["v_radial_ms"], telem["v_tangential_ms"]
+                mu, rb = telem["body_mu_m3_s2"], telem["body_radius_m"]
+                energy = 0.5 * (vr * vr + vt * vt) - mu / r
+                inside = False
+                if energy < 0.0:
+                    ecc = math.sqrt(max(0.0, 1.0 + 2.0 * energy * (r * vt) ** 2 / mu ** 2))
+                    sma = -mu / (2.0 * energy)
+                    apo, peri = sma * (1.0 + ecc) - rb, sma * (1.0 - ecc) - rb
+                    inside = peri >= 145.0e3 and ecc < 0.22 and apo < 4.0 * 145.0e3
+                    if inside and state["run"] >= 3 and state["hit"] is None:
+                        state["hit"] = (peri, apo)
+                state["run"] = state["run"] + 1 if inside else 0
+                return only_live(telem)
+            res = fly_traced(azimuth=plan["azimuth"], target_alt=plan["target_alt"], seed=3, telem_filter=watch)
+            self.assertTrue(res["ok"], name)
+            self.assertIsNotNone(state["hit"], name)
+            self.assertGreaterEqual(state["hit"][0], 145.0e3)
+            self.assertLess(state["hit"][1], 300.0e3)
+
     def test_zero_or_none_mu_is_treated_as_missing(self):
         for bad in (0.0, None, -1.0):
             def filt(telem, bad=bad):
