@@ -235,3 +235,6 @@ spacerace-docs/
 *.secret
 runs/
 docs/*.html
+
+# Tracker output
+tracker/out/
