@@ -1,0 +1,218 @@
+{
+ "source": "static labels in the live dashboard's code, read 2026-12-12; descriptive hints, not survey results",
+ "hints": {
+  "sun": {
+   "title": "Sol",
+   "subtitle": "G2V Star \u00b7 5,778 K",
+   "tag": "0.00 AU",
+   "keywords": "sun sol star solar heliocentric photosphere"
+  },
+  "mercury": {
+   "title": "Mercury",
+   "subtitle": "Silicate Planet \u00b7 3.70 m/s\u00b2",
+   "tag": "0.39 AU",
+   "keywords": "mercury inner planet perihelion",
+   "site_title": "Mercury Polar Shadow Basin",
+   "body": "Mercury",
+   "site_note": "9.1 kW/m\u00b2 Solar & Polar Ice"
+  },
+  "venus": {
+   "title": "Venus",
+   "subtitle": "92 Bar CO2 \u00b7 8.87 m/s\u00b2",
+   "tag": "0.72 AU",
+   "keywords": "venus cloud deck inner planet aerocapture"
+  },
+  "earth": {
+   "title": "Earth",
+   "subtitle": "Cislunar Primary \u00b7 9.81 m/s\u00b2",
+   "tag": "1.00 AU",
+   "keywords": "earth terra home planet cislunar"
+  },
+  "moon": {
+   "title": "Luna",
+   "subtitle": "Earth I \u00b7 1.62 m/s\u00b2",
+   "tag": "384k km",
+   "keywords": "moon luna lunar cislunar satellite"
+  },
+  "shackleton_rim": {
+   "title": "Shackleton Rim",
+   "subtitle": "89.9\u00b0S \u00b7 Peak of Eternal Light",
+   "tag": "South Pole",
+   "keywords": "shackleton rim lunar south pole solar ridge",
+   "site_title": "Shackleton Rim",
+   "body": "Luna",
+   "site_note": "Peak of Eternal Light"
+  },
+  "shackleton_crater": {
+   "title": "Shackleton PSR",
+   "subtitle": "89.7\u00b0S \u00b7 40 K Cold Trap",
+   "tag": "Water Ice",
+   "keywords": "shackleton crater psr shadow water ice lunar south pole",
+   "site_title": "Shackleton PSR",
+   "body": "Luna",
+   "site_note": "40 K Water Ice Cold Trap"
+  },
+  "malapert_ridge": {
+   "title": "Malapert",
+   "subtitle": "86.0\u00b0S \u00b7 Earth Line-of-Sight",
+   "tag": "Relay Peak",
+   "keywords": "malapert massif ridge lunar relay peak",
+   "site_title": "Malapert Ridge",
+   "body": "Luna",
+   "site_note": "Direct Earth LoS Relay Peak"
+  },
+  "mare_tranquillitatis": {
+   "title": "Mare Tranquillitatis",
+   "subtitle": "8.5\u00b0N \u00b7 Ilmenite Basalt",
+   "tag": "Ti \u00b7 Fe",
+   "keywords": "mare tranquillitatis tranquility lunar basalt titanium regolith",
+   "site_title": "Mare Tranquillitatis",
+   "body": "Luna",
+   "site_note": "Ilmenite Basalt Mare"
+  },
+  "highland_basin": {
+   "title": "South Pole-Aitken",
+   "subtitle": "53.0\u00b0S \u00b7 Mantle Impact Basin",
+   "tag": "Rare Earths",
+   "keywords": "south pole aitken highland basin thorium rare earths kreep",
+   "site_title": "South Pole-Aitken",
+   "body": "Luna",
+   "site_note": "Thorium & KREEP Basin"
+  },
+  "farside_relay": {
+   "title": "Daedalus Far-Side",
+   "subtitle": "5.9\u00b0S \u00b7 Radio-Quiet Zone",
+   "tag": "Far-Side",
+   "keywords": "daedalus far side farside relay lunar crater",
+   "site_title": "Daedalus Far-Side",
+   "body": "Luna",
+   "site_note": "Radio-Quiet Far-Side"
+  },
+  "mars": {
+   "title": "Mars",
+   "subtitle": "Terrestrial Planet \u00b7 3.72 m/s\u00b2",
+   "tag": "1.52 AU",
+   "keywords": "mars red planet jezero gale areocentric",
+   "site_title": "Jezero Crater Landing Zone",
+   "body": "Mars",
+   "site_note": "CO2 Sabatier & Ice Basin"
+  },
+  "mars_phobos": {
+   "title": "Phobos",
+   "subtitle": "Mars I \u00b7 9,376 km Orbit",
+   "tag": "Propellant Hub",
+   "keywords": "phobos mars moon depot station",
+   "site_title": "Phobos Stickney Anchor",
+   "body": "Mars Moon",
+   "site_note": "Propellant Depot Moon"
+  },
+  "mars_deimos": {
+   "title": "Deimos",
+   "subtitle": "Mars II \u00b7 23,460 km Orbit",
+   "tag": "Outer Moon",
+   "keywords": "deimos mars outer moon outpost"
+  },
+  "jupiter": {
+   "title": "Jupiter",
+   "subtitle": "Gas Giant \u00b7 24.79 m/s\u00b2",
+   "tag": "5.20 AU",
+   "keywords": "jupiter jovian gas giant outer system"
+  },
+  "jupiter_io": {
+   "title": "Io",
+   "subtitle": "Jupiter I \u00b7 Tidal Volcanism",
+   "tag": "422k km",
+   "keywords": "io galilean moon jupiter volcanic sulfur"
+  },
+  "jupiter_europa": {
+   "title": "Europa",
+   "subtitle": "Jupiter II \u00b7 Subsurface Ocean",
+   "tag": "Water Ice",
+   "keywords": "europa galilean moon jupiter ice ocean clipper",
+   "site_title": "Conamara Chaos Plains",
+   "body": "Europa",
+   "site_note": "Cryo Ice Crust"
+  },
+  "jupiter_ganymede": {
+   "title": "Ganymede",
+   "subtitle": "Jupiter III \u00b7 Magnetosphere",
+   "tag": "1.07M km",
+   "keywords": "ganymede galilean moon jupiter largest moon",
+   "site_title": "Uruk Sulcus Basin",
+   "body": "Ganymede",
+   "site_note": "Magnetosphere Base"
+  },
+  "jupiter_callisto": {
+   "title": "Callisto",
+   "subtitle": "Jupiter IV \u00b7 Low-Rad Base",
+   "tag": "1.88M km",
+   "keywords": "callisto galilean moon jupiter outer radiation safe",
+   "site_title": "Valhalla Multi-Ring Rim",
+   "body": "Callisto",
+   "site_note": "Low-Radiation Outpost"
+  },
+  "leo_return": {
+   "title": "Earth LEO Hub",
+   "subtitle": "400 km \u00b7 51.6\u00b0 Exchange",
+   "tag": "+32% Hub",
+   "keywords": "earth leo hub low earth orbit 400km market return"
+  },
+  "leo_freeflyer": {
+   "title": "LEO Microgravity Zone",
+   "subtitle": "560 km \u00b7 28.5\u00b0 Quiet Shell",
+   "tag": "Zero-G",
+   "keywords": "leo freeflyer microgravity semiconductor crystal 560km"
+  },
+  "geo_ring": {
+   "title": "GEO Ring",
+   "subtitle": "35,786 km \u00b7 Clark Belt",
+   "tag": "+24% Hub",
+   "keywords": "geo ring geostationary clark belt 35786km"
+  },
+  "lunar_gateway": {
+   "title": "EML-1 Gateway",
+   "subtitle": "326,400 km \u00b7 Lagrange Hub",
+   "tag": "Cislunar",
+   "keywords": "eml1 lunar gateway lagrange cislunar manifold"
+  },
+  "llo_depot": {
+   "title": "Polar LLO Depot",
+   "subtitle": "100 km \u00b7 89.2\u00b0 Frozen Orbit",
+   "tag": "Depot",
+   "keywords": "polar llo low lunar orbit depot 100km"
+  },
+  "venus_orbit": {
+   "title": "Venus Orbital Hub",
+   "subtitle": "0.72 AU \u00b7 2,600 W/m\u00b2",
+   "tag": "Solar Hub",
+   "keywords": "venus orbital hub lvo inner system solar"
+  },
+  "low_mars_orbit": {
+   "title": "Low Mars Orbit",
+   "subtitle": "400 km \u00b7 Aerocapture Shell",
+   "tag": "Staging",
+   "keywords": "low mars orbit lmo aerocapture staging 400km"
+  },
+  "jupiter_orbit": {
+   "title": "Jupiter Galilean Hub",
+   "subtitle": "5.20 AU \u00b7 Jovian Manifold",
+   "tag": "Outer Hub",
+   "keywords": "jupiter orbit galilean hub jovian staging outer system"
+  },
+  "belt_ceres": {
+   "site_title": "1 Ceres \u00b7 Occator Rim",
+   "body": "Main Belt",
+   "site_note": "Brine & Water Ice Dwarf"
+  },
+  "belt_vesta": {
+   "site_title": "4 Vesta \u00b7 Rheasilvia",
+   "body": "Main Belt",
+   "site_note": "Basalt Protoplanet"
+  },
+  "belt_psyche": {
+   "site_title": "16 Psyche \u00b7 Fe-Ni Core",
+   "body": "Main Belt",
+   "site_note": "Metallic PGMs Core"
+  }
+ }
+}
