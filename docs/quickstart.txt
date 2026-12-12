@@ -1,0 +1,334 @@
+Durable Intellıgence
+
+Event
+
+The Sim
+
+Quickstart
+
+Docs & API
+
+Cookbooks
+
+Resources
+
+Search ⌘K
+Quickstart →
+Menu
+
+Event→The Sim→Quickstart→Docs & API→Cookbooks→Resources→
+Search docs, schedule & actions⌘K
+
+Tutorial · Quickstart
+
+First orbit in five steps.
+
+Register your company at 10:30 AM, connect Claude Code over MCP, test an ascent script locally, and put your starter rocket in LEO.
+
+Register Your Team →
+MCP Setup
+
+Before You Start
+
+Join the event Discord before 10:30 AM (organizers post the match server URL, team tokens, partner credit codes, and the enrollment passcode at kickoff)
+
+curl, jq, and Python 3.11+ installed on your machine
+
+Claude Code CLI (claude) signed in with your Anthropic hackathon credit
+
+STEP 01
+
+Register your team on the API
+
+Once the match server URL and enrollment passcode are posted in Discord at 10:30 AM, have one teammate call POST /v1/register and share the returned sr-... bearer token with the team.
+
+If organizers issue a pre-allocated sr-... team token in Discord, skip POST /v1/register, paste your token into the workbench, and check it with GET /v1/company/whoami.
+
+bash · 1. register your company with the Discord event passcodeCopy
+
+# Organizers post the match server URL and enrollment passcode in Discord at 10:30 AM
+export SPACERACE_API_URL="https://<MATCH_SERVER_FROM_DISCORD>"
+
+curl -fsSL -X POST -H "Content-Type: application/json" \
+-d '{
+"name": "Orbital Foundry",
+"email": "lead@team.dev",
+"members": ["Alice", "Bob", "Carol"],
+"passcode": "<EVENT_PASSCODE_FROM_DISCORD>"
+}' "$SPACERACE_API_URL/v1/register" | jq .
+
+expected output · POST /v1/register (save the sr-... token)Copy
+
+{
+"company_id": "co_49",
+"name": "Orbital Foundry",
+"members": ["Alice", "Bob", "Carol"],
+"token": "sr-a84f91c2...",
+"home_spaceport_id": "earth_cape_canaveral",
+"starting_cash": 4000000.0
+}
+
+Team Credential Workbench
+Stored in this browser only
+
+Download .mcp.json ↓
+
+bash · 2. verify your token, cash, and spaceport azimuth corridor ($0)Copy
+
+curl -fsSL -H "Authorization: Bearer sr-YOUR-TEAM-TOKEN" \
+"$SPACERACE_API_URL/v1/company/whoami" | jq '{company_id, cash_usd, home_spaceport_id, home_spaceport, stream_latest_seq}'
+
+expected output · GET /v1/company/whoamiCopy
+
+{
+"company_id": "co_01",
+"cash_usd": 4000000.0,
+"home_spaceport_id": "earth_cape_canaveral",
+"home_spaceport": { "lat_deg": 28.57, "min_azimuth_deg": 35.0, "max_azimuth_deg": 120.0, "weather": "clear" },
+"stream_latest_seq": 12
+}
+
+STEP 02
+
+Connect Space Race MCP to Claude Code
+
+Attach Space Race HTTP MCP to Claude Code (or drop your downloaded .mcp.json into your gitignored repo root with the match URL filled in), check the connection, and download the offline docs into ./spacerace-docs/.
+
+Use hosted /mcp during development to read specs, inspect /v1/catalog, and run spot checks. Run continuous 1 s tick loops and WebSocket ingestion from your own ground service. See all 14 MCP tools.
+
+bash · 1. register hosted HTTP MCP in Claude CodeCopy
+
+claude mcp add --transport http spacerace "$SPACERACE_API_URL/mcp" \
+--header "Authorization: Bearer sr-YOUR-TEAM-TOKEN"
+
+bash · 2. verify the MCP connectionCopy
+
+claude mcp list
+
+expected output · claude mcp listCopy
+
+spacerace: https://<MATCH_SERVER>/mcp (HTTP) - Connected
+
+bash · 3. download all five ICDs, openapi.json, and schema.json locallyCopy
+
+export SPACERACE_API_URL="https://<MATCH_SERVER_FROM_DISCORD>"
+export SPACERACE_API_TOKEN="sr-YOUR-TEAM-TOKEN"
+curl -fsSL "$SPACERACE_API_URL/sdk/quickstart.sh" | sh
+
+bash · 4. use MCP tools and the architecture prompt in Claude CodeCopy
+
+# Inside Claude Code, use Space Race MCP for specs, live state checks, and planning:
+# 1. Start the architecture prompt for your stack:
+/mcp__spacerace__architect_ground_segment language=python storage=sqlite
+
+# 2. Or ask Claude Code to call read_docs / get_catalog / get_company_whoami directly:
+claude "Use the spacerace MCP tools get_company_whoami and get_catalog to inspect our home spaceport azimuth corridor, then call read_docs with doc='protocol' to verify the WebSocket cursor contract."
+
+Which MCP tools to use during development (quick map)
+
+| Task in Claude Code | MCP Tool / Resource | Cost
+
+| Read ICD specs and action schemas | read_docs (skill, protocol, actions, physics, flight-vm, schema) | $0
+
+| Inspect spaceports, J2000 elements, and modules | get_catalog | $0
+
+| Check cash, weather, and stream cursor | get_company_whoami & poll_company_stream | $0
+
+| Check onboard VM syntax and raw sensor keys | get_flight_computer_spec | $0
+
+| Run final HITL qualification after local sweeps pass | run_flight_qualification / run_autonomy_qualification | $2k / $750
+
+STEP 03
+
+Check your starting hardware
+
+Each company starts on Earth with $4,000,000, one pad with a 150 Mbps dish, and a dry Starter Lifter Mk-I (asm_starter_lifter_1). Stage 1 burns methalox and Stage 2 burns hydrolox.
+
+Starting Cash
+
+$4,000,000
+
+Includes a $1.0M Venture Credit line ($2.5M after first Earth orbit).
+
+Starter Rocket
+
+asm_starter_lifter_1
+
+Blueprint bp_starter_lifter_mk1 (13.5 t LEO class) with dry tanks and an empty VM.
+
+Home Spaceport
+
+1 Pad + 150 Mbps Dish
+
+Assigned from 50 global spaceports; check details with GET /v1/company/whoami.
+
+Full Fuel Order
+
+415t LOX · 91t LCH4 · 16t LH2
+
+Stage 1 burns methalox (410 t) and Stage 2 burns hydrolox (110 t). Buying RP-1 will not fuel this rocket.
+
+Inspect Starter Lifter Mk-I stage breakdown and fairing limits
+
+| Section | Propellant / Spec | Mass / Limit | Engines / Bus | Notes
+
+| Stage 1 (Booster-S1)
+| methalox (78% lox / 22% lch4)
+| 410.0 t (319.8 t lox + 90.2 t lch4)
+| 9 × 890 kN = 8,010 kN (eps 16)
+| Yes (-62% Stage 1 build cost when recovered)
+
+| Stage 2 (Upper-S2)
+| hydrolox (85.7% lox / 14.3% lh2)
+| 110.0 t (94.27 t lox + 15.73 t lh2)
+| 2 × 580 kN = 1,160 kN (eps 78)
+| No
+
+| Fairing & Bus
+| 4.8 m × 12.5 m fairing
+| max_q_pa = 54,000 Pa
+| 14 m² solar · 12 m² radiator
+| 13.5 t LEO cargo capacity
+
+STEP 04
+
+Build your ingestor and local RK4 sim
+
+Point Claude Code at ./spacerace-docs/ to write your persistent stream ingestor first and a local 0.5 s RK4 ascent simulator second.
+
+Run your VM linter locally before paying for the HITL stand: python3 tools/lint_vm.py flight_sw/ascent_v1.py step should print OK.
+
+bash · generate WebSocket ingestor + SQLite WALCopy
+
+claude "Read ./spacerace-docs/PROTOCOL_ICD.md. Build a Python WebSocket ingestor that mints 60s tickets from POST /v1/company/ws-ticket, stores all nine CompanyStreamPacket kinds in SQLite WAL keyed by (stream_epoch, seq), handles hello epoch resets and stream_lagged HTTP backfills, and exposes a query module."
+
+bash · generate local 0.5 s RK4 simulator + vis-viva SECO flight codeCopy
+
+claude "Read ./spacerace-docs/PHYSICS_SPEC.md and ./spacerace-docs/FLIGHT_VM_SPEC.md. Build a local 0.5 s polar RK4 ascent simulator for bp_starter_lifter_mk1 (410t methalox S1 + 110t hydrolox S2, 54 kPa max Q), write a Python-subset step(telem, mem) ascent controller with explicit vis-viva SECO, and verify 100% pass across 50 dispersion seeds locally before calling the HITL stand."
+
+STEP 05
+
+Fuel up and launch to LEO
+
+Once your ascent script passes local dispersion sweeps and a $2,000 HITL run on POST /v1/company/test-stand/flight, buy propellant, refuel, upload and bind your program, and launch inside your spaceport corridor.
+
+HTTP 200 confirms the batch entered the queue. Execution outcome arrives in action_receipt on WS /ws/company/stream, followed by the 0.5 s trace in flight_playback.
+
+bash · buy exact methalox + hydrolox load and refuelCopy
+
+curl -fsSL -X POST -H "Authorization: Bearer sr-YOUR-TEAM-TOKEN" -H "Content-Type: application/json" \
+-d '{
+"idempotency_key": "boot-01-fuel-starter",
+"actions": [
+{"kind": "spot_trade", "node_id": "earth", "commodity": "lox", "delta_tonnes": 415.0},
+{"kind": "spot_trade", "node_id": "earth", "commodity": "lch4", "delta_tonnes": 91.0},
+{"kind": "spot_trade", "node_id": "earth", "commodity": "lh2", "delta_tonnes": 16.0},
+{"kind": "refuel_assembly", "assembly_id": "asm_starter_lifter_1", "lox_tonnes": 414.1, "lch4_tonnes": 90.2, "lh2_tonnes": 15.8}
+]
+}' "$SPACERACE_API_URL/v1/company/actions" | jq .
+
+bash · upload, bind, and launch to leo_returnCopy
+
+# Replace launch_azimuth_deg with a valid angle inside your home_spaceport [min_azimuth_deg, max_azimuth_deg]
+curl -fsSL -X POST -H "Authorization: Bearer sr-YOUR-TEAM-TOKEN" -H "Content-Type: application/json" \
+-d '{
+"idempotency_key": "boot-02-launch-leo",
+"actions": [
+{"kind": "upload_flight_software", "name": "ascent_v1", "phase": "ascent", "source": "<YOUR_TESTED_STEP_SOURCE>"},
+{"kind": "bind_flight_software", "assembly_id": "asm_starter_lifter_1", "phase": "ascent", "program_id": "ascent_v1"},
+{"kind": "launch_transit", "assembly_id": "asm_starter_lifter_1", "destination_node": "leo_return", "launch_azimuth_deg": 45.0}
+]
+}' "$SPACERACE_API_URL/v1/company/actions" | jq .
+
+expected output · HTTP 200 queued confirmationCopy
+
+{
+"ok": true,
+"company_id": "co_01",
+"queued": 3,
+"deduplicated": false
+}
+
+How-To Guides
+Ground-Segment Cookbooks →
+
+Deploy the 16-tick ingestor on Azure, solve Lambert windows, and write off-Earth FDIR.
+
+Reference
+Docs, Endpoints & SDKs →
+
+Inspect all 22 endpoints, 48 actions, downloadable SDK clients, and failure modes.
+
+Team Logistics
+Partner Resources →
+
+Check your $1,200 partner credits, day-of check-in steps, and optional 4-track team split.
+
+Systems of Intelligence
+
+Durable Intellıgence
+
+Your reading position and optional team token stay saved in this browser only.
+
+Forget this device
+
+1045 La Avenida St, Mountain View, CA 94043 (Microsoft) · Directions from SF →
+
+Portal
+
+Event & Schedule
+The Simulation
+Claude Code Quickstart
+Docs & Wire Protocol
+Ground-Segment Cookbooks
+Partner Resources
+
+Specifications
+
+Architecture Skill (SKILL.md)
+Wire Protocol & Stream ICD
+White-Box Physics Spec
+Onboard Flight VM & HITL
+48-Action & Market Reference
+
+Systems of Intelligence · Durable Intelligence, Anthropic, and Microsoft · Mountain View, CA · December 12, 2026
+
+Continue reading:
+→
+✕
+
+Search
+
+Esc
+
+Transport from San Francisco
+
+Microsoft Silicon Valley
+
+1045 La Avenida St, Mountain View, CA 94043, United States
+Copy address
+
+Esc
+
+Caltrain from San Francisco
+
+~70 min total · Every 30 min Sat
+
+Board Southbound Caltrain at SF 4th & King (or 22nd St) to Mountain View Station (~58 min direct). Saturday trains around 7:55 AM or 8:25 AM get you in with time to spare before 9:30 AM doors.
+
+Microsoft's campus is 2.2 miles north of Mountain View Station. Grab a 6-minute Uber or Lyft, hop on VTA Bus 40 (runs daily to Shoreline & Pear, 0.5 mi walk), or bring a bike on Caltrain for a 10-minute ride along the Stevens Creek Trail. Heads up: MVgo shuttles run weekdays only.
+
+Google Maps Transit ↗
+Apple Maps Transit ↗
+Caltrain Schedule ↗
+VTA Route 40 ↗
+
+Driving or Rideshare from SF
+
+~45 to 55 min via US-101 S
+
+Take US-101 South to the Shoreline Blvd exit and turn onto La Avenida St. Visitor parking is clearly signed off Macon Ave on the west side of campus.
+
+Google Maps Driving ↗
+Uber to Venue ↗
+Lyft to Venue ↗
