@@ -27,16 +27,25 @@ azimuth corridor 80–200 deg).
 - `docs/` — the five ICDs, scraped, plus the live catalog and OpenAPI.
 
 ## Status
-Ascent: 110/110 seeded runs reach orbit across wind 0–26 m/s.
+Ascent: qualified on the organizers' test stand twice (empty at azimuth 90;
+13 t at azimuth 133.63, the `leo_return` heading). The local twin is
+calibrated on the first trace and predicted the second to the step: cutoff at
+T+568.0 s with 15.21 t of propellant left. Locally, 110/110 seeded runs reach
+orbit across wind 0–40 m/s with 13 t on board.
 
-Payload to orbit (local twin, upper-stage delta-v left after reaching LEO):
+Upper-stage delta-v left after reaching LEO at azimuth 133.63 (calibrated
+twin; due east adds about 0.12 km/s):
 
-| Payload | delta-v left | Reaches |
-| --- | --- | --- |
-| 0 t | 6.3 km/s | GEO with margin |
-| 4 t | 4.8 km/s | GEO, just (needs ~4.5–4.8) |
-| 7 t | 4.0 km/s | LEO only |
-| 13 t | 2.6 km/s | LEO only |
+| Payload | Propellant left | delta-v left | Reaches |
+| --- | --- | --- | --- |
+| 0 t | 27.1 t | 4.85 km/s | GEO only just (needs ~4.2–4.8), carrying nothing |
+| 4 t | 23.5 t | 3.77 km/s | LEO only |
+| 7 t | 20.8 t | 3.11 km/s | LEO only |
+| 13 t | 15.2 t | 2.02 km/s | LEO only |
+
+An earlier version of this table (6.3 / 4.8 / 4.0 / 2.6 km/s) came from the
+twin before calibration, when it was missing 4.2 t of upper-stage mass. The
+starter upper stage cannot take a power satellite on to GEO.
 
 Reentry (capsule, 4 m shield, L/D 0.3, chutes): 480/480 land at 6, 10 and 14 t,
 commanded entry -3.5 deg +-0.5, density +-15 %, under all four unverified

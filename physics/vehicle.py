@@ -39,11 +39,18 @@ class Stage:
     def wet_t(self):
         return self.dry_t + self.prop_t
 
-# ASSUMPTION: the published blueprint table gives no fairing mass. 2.0 t is a
-# physically sane figure for a 4.8 m x 12.5 m composite fairing. The vehicle
-# has ~5 km/s of margin, so this does not change whether we reach orbit --
-# but replace it if the real number turns up in a receipt or the HITL trace.
-FAIRING_MASS_T = 2.0
+# MEASURED, not published. The blueprint table gives neither number; both come
+# from the mass column of the one real test-stand trace we have
+# (tests/fixtures/hitl_ascent_az90_tick2655.json, live schema 18.3.0):
+#   liftoff mass 567.4433 t = stages wet 561.6159 + fairing + fixed mass
+#   the reading drops by 1.6154 t at fairing jettison
+#   after jettison the stack is 4.2120 t heavier than stage 2 dry + propellant
+# With these two the twin reproduces that flight to 40 m and 2.3 m/s, the same
+# cutoff step and the same propellant left. tests/test_calibration.py holds it
+# there. We do not know what the 4.2 t is (avionics, adapter, a cargo bay), only
+# that it rides on the upper stack and stays in orbit.
+FAIRING_MASS_T = 1.6154
+UPPER_STACK_FIXED_T = 4.2120
 
 def starter_lifter(payload_t=0.0):
     """bp_starter_lifter_mk1, exactly as published in the quickstart table."""
@@ -55,5 +62,6 @@ def starter_lifter(payload_t=0.0):
         ],
         "fairing": {"diameter_m": 4.8, "length_m": 12.5,
                     "mass_t": FAIRING_MASS_T, "max_q_pa": 54000.0},
+        "fixed_t": UPPER_STACK_FIXED_T,
         "payload_t": payload_t,
     }

@@ -40,7 +40,9 @@ class FlightAsserts(unittest.TestCase):
         self.assertLess(r["max_g"], 8.0, label)                     # 13 g is the limit
         self.assertLess(r["max_aoa_load_frac"], 0.5, label)         # 1.0 is the limit
         self.assertLess(r["max_unfaired_heat_wm2"], 0.1 * 280000.0, label)
-        self.assertGreater(r["prop_left_t"], 25.0, label)
+        # Empty vehicle, measured masses: 27-28 t to the two LEO shells, 23.6 t
+        # to sso_polar (retrograde). It was 25 t before the twin was calibrated.
+        self.assertGreater(r["prop_left_t"], 22.0, label)
 
     def assert_events(self, r, label=""):
         self.assertEqual(r["stage_sep_cmds"], 1, label)
@@ -64,10 +66,10 @@ class HelperAgreesWithRunAscent(unittest.TestCase):
         # twin changed; update CLAUDE.md with the new figures if it is intended.
         r = run_ascent.fly()
         self.assertTrue(r["ok"])
-        self.assertAlmostEqual(r["peri_km"], 206.3, delta=0.5)
+        self.assertAlmostEqual(r["peri_km"], 201.8, delta=0.5)
         self.assertAlmostEqual(r["apo_km"], 230.1, delta=0.5)
-        self.assertAlmostEqual(r["t"], 504.0, delta=2.0)
-        self.assertAlmostEqual(r["prop_left_t"], 31.7, delta=0.3)
+        self.assertAlmostEqual(r["t"], 518.0, delta=2.0)
+        self.assertAlmostEqual(r["prop_left_t"], 28.2, delta=0.3)
 
 
 class EveryShell(FlightAsserts):
@@ -200,8 +202,11 @@ class CorridorAndPayload(FlightAsserts):
                 self.assert_in_orbit(r, 400.0e3, label)
 
     def test_payload_capacity(self):
-        # 15 t was the ceiling before the fix; the lofted insertion wasted the rest.
-        limits = {"leo_return": 25.0, "leo_freeflyer": 25.0, "sso_polar": 20.0}
+        # With the masses measured on the stand (the vehicle is 4.2 t heavier
+        # than the blueprint formula says) these are the largest payloads that
+        # still leave more than 5 t of propellant. The uncalibrated twin said
+        # 25 / 25 / 20 t.
+        limits = {"leo_return": 22.0, "leo_freeflyer": 22.0, "sso_polar": 18.0}
         for name, plan in PLANS.items():
             for payload in (5.0, 15.0, limits[name]):
                 for seed in (None, 1, 2):

@@ -114,8 +114,8 @@ class PadState(unittest.TestCase):
     def test_gross_liftoff_mass(self):
         sim = new_sim(payload_t=3.0)
         s1, s2 = sim.vh["stages"]
-        self.assertAlmostEqual(sim.mass_t(), 3.0 + V.FAIRING_MASS_T + s1.wet_t + s2.wet_t,
-                               places=9)
+        self.assertAlmostEqual(sim.mass_t(), 3.0 + V.FAIRING_MASS_T + V.UPPER_STACK_FIXED_T
+                               + s1.wet_t + s2.wet_t, places=9)
 
     def test_full_throttle_lifts_off(self):
         sim = new_sim()

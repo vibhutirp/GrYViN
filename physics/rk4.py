@@ -67,7 +67,7 @@ class AscentSim:
 
     # -- masses -------------------------------------------------------------
     def mass_t(self):
-        m = self.vh["payload_t"]
+        m = self.vh["payload_t"] + self.vh.get("fixed_t", 0.0)
         if self.fairing_attached:
             m += self.vh["fairing"]["mass_t"]
         for i in range(self.stage_idx, len(self.vh["stages"])):

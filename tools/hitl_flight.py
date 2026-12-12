@@ -198,8 +198,9 @@ def main():
 
     if not args.fire:
         print("\nDry print only. Nothing was sent. To send exactly this:")
-        print("  python3 -I tools/hitl_flight.py --azimuth %s --fire --confirm-sha %s"
-              % (args.azimuth, sha))
+        extra = " --payload-t %s" % args.payload_t if args.payload_t else ""
+        print("  python3 -I tools/hitl_flight.py --azimuth %s%s --fire --confirm-sha %s"
+              % (args.azimuth, extra, sha))
         return
     if not have_creds:
         sys.exit("No credentials: put SPACERACE_API_URL and SPACERACE_API_TOKEN in .env")
