@@ -27,9 +27,11 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
   deployed at `leo_return` as `asm-41142`, bound to `edge-40673`, switched
   on, and earning about $320/tick. `plans/power_sat_launch.json` is
   complete. Kit b (`kit-40320`) is still at `earth_baja` with no rocket.
-- The spent upper stage `asm_starter_lifter_1` is at `leo_return` with ~14 t
-  of propellant, venting, with no site program bound and live fault
-  warnings (cryo ullage, coolant loop A leak, SEU count). Not dealt with.
+- The spent upper stage was scrapped at tick ~4058 (it had reached 373 K,
+  health 0.79): "+16.7t metals, +11.1t structural_parts" now sit in our
+  inventory at `leo_return`. We own no rocket. Satellite a at tick 4068:
+  health 0.92, $31,910 of power revenue since tick ~3950 (about $270/tick
+  averaged over sunlight and eclipse). Cash $3,683,754.
 - `deploy_kit`'s receipt does carry the new assembly id. The launch receipt
   names the flight, not the assembly, so the daemon's `receipt_match` on
   the assembly id missed it and halted; `--skip launch` carried on.

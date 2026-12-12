@@ -1,0 +1,13 @@
+{
+  "plan_id": "scrap-upper-stage-1-v1",
+  "notes": "After launch 1 (flt-41036) the spent upper stage asm_starter_lifter_1 sat at leo_return with ~11 t of cryogenic propellant and no site program, heating (373 K, health 0.79 and falling). scrap_assembly turns it into metals and structural_parts at the node before it becomes a wreck.",
+  "steps": [
+    {
+      "id": "scrap",
+      "guards": [{"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "leo_return"}],
+      "actions": [
+        {"kind": "scrap_assembly", "assembly_id": "asm_starter_lifter_1"}
+      ]
+    }
+  ]
+}
