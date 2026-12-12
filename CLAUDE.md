@@ -7,7 +7,8 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 ## State as of this commit
 - **Nothing has launched.** `asm_starter_lifter_1` is on the pad at
   `earth_baja` with 0 t of every propellant. No flight software uploaded.
-  No HITL test-stand money spent. Cash ~$3.999M.
+  No HITL test-stand money spent. Cash ~$3.991M: the drop is DSN fees from
+  telemetry pulls (see hard rule 7), not a launch or a test.
 - Done: local physics twin + ascent controller. 330/330 seeded runs reach
   orbit locally: 110 each to `leo_return`, `leo_freeflyer` and `sso_polar` at
   their real azimuths (periapsis 200–217 km, apoapsis 230–232 km, e < 0.003,
@@ -15,6 +16,8 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 - The controller inserts into the same compact ~200 x 230 km parking orbit
   whatever the target shell is. The spec's insertion test only bounds
   apoapsis from above (< 4 x target_alt), so this passes for every Earth shell.
+- Done: reentry twin + capsule entry controller. 480/480 local landings at
+  6–14 t (see README "Status"). Not yet checked against the server.
 - Not started: HTTP client/action wrappers, WebSocket ingestor + store,
   control daemon. Economy is deliberately deferred — team decision is to get
   to orbit first.
@@ -31,16 +34,23 @@ check `git ls-files | grep -x .env` prints nothing.
     python3 -I sim/run_ascent.py                               # one flight
     python3 -I sim/dispersion.py                               # 110-run sweep
     python3 -I -m unittest discover -s tests                   # 169 tests, ~17 s
+    python3 -I tools/lint_vm.py flight_sw/reentry_v1.py step
+    python3 -I sim/reentry_dispersion.py                       # 480-run reentry gate
+    python3 -I sim/reentry_dispersion.py --envelope            # entry-angle table
 Stdlib only. `run_ascent.py` and `dispersion.py` fly due east (azimuth 90) to
 a 400 km target; the tests fly all three shells at their real azimuths.
 
 ## Files
 - `physics/constants.py`, `vehicle.py`, `atmosphere.py`, `rk4.py` — the twin,
   from PHYSICS_SPEC verbatim. If a number disagrees with the spec, fix it here.
-- `flight_sw/ascent_v1.py` — the real onboard `step(telem, mem)`.
+- `flight_sw/ascent_v1.py` — the real onboard ascent `step(telem, mem)`.
 - `tests/` — spec constants parsed from the docs, twin physics, VM grammar and
   telemetry contract, every controller decision, and closed-loop flights.
-  Run them before any upload or HITL run.
+  Run them before any upload or HITL run. They cover ascent only.
+- `physics/reentry.py` + `flight_sw/reentry_v1.py` + `sim/reentry_dispersion.py`
+  — reentry twin, capsule controller, and its gate. The twin's unverified
+  assumptions A1–A6 are in the module docstring; each is a constructor
+  argument so a HITL trace can correct it in one place.
 - `docs/docs_*.txt` — the five ICDs as text. `docs/api/` — live catalog,
   OpenAPI, schema. Read these instead of guessing an endpoint or field.
 
@@ -67,6 +77,10 @@ a 400 km target; the tests fly all three shells at their real azimuths.
 6. VM grammar: `== None` not `is`; no lambda/class/try/with/del/assert/
    comprehensions; no `//=` `%=` `**=`; only `import math`; 24,576 B source,
    4,000 ops/step. Run the linter before any upload.
+7. Telemetry pulls cost money. `GET /v1/company/telemetry` is free only twice
+   per 16 ticks; every extra pull is billed $150–$5,000 (full state
+   $2,500–$25,000). Do not poll it. Read the WebSocket stream into a local
+   store and query that.
 
 ## Facts already worked out
 - Azimuth from Baja (`cos inc = cos lat * sin az`): `leo_return` (51.64 deg)
@@ -103,6 +117,15 @@ a 400 km target; the tests fly all three shells at their real azimuths.
 - Stage separation is commanded at <= 0.4 t of stage-one fuel, which is often
   0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
   not possible until that threshold and a booster program are added.
+
+## Returning from orbit (why the reentry twin exists)
+Zero-g goods (ZBLAN, biopharma, zero-g semiconductors) only settle on Earth
+after physical reentry, and sell for $138k–$242k/t against ~$16–30k of inputs
+per batch. A <= 13 t capsule could bring ~8 t home per trip. Open questions:
+`shipyard_core` `fab_rate: 1.0` has no stated unit, and a capsule's
+diameter / ablator / chutes can only be set through
+`design_parametric_vehicle` (`HeatshieldSpec`); the plain `heatshield` module
+lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
 1. One flight HITL run: `POST /v1/company/test-stand/flight` with
