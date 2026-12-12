@@ -21,12 +21,18 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
   with both kits was refused at $0 (tick 3818): "payload mass 16.6t (cargo
   1.0t + kits 15.6t) exceeds cargo capacity 13.5t". The twin's 22 t figure
   is what the rocket can lift, not what the server lets it carry.
-- Next is `plans/power_sat_launch.json`, step 6 (`launch`), now kit a plus
-  1 t of spares (8.8 t). Steps 1-5 are done live. The first launch attempt
-  is recorded as failed in the daemon state, so send with `--retry launch`.
-  Needs the team's go-ahead. Kit b waits for a second rocket.
-- At tick 3850: `leo_return` risk 100% with 5 t of debris; beamed energy
-  $225/MWh with supply 231 of capacity 133.
+- **Launch 1 flew (tick 3898, `flt-41036`): 197.0 x 230.0 km at T+556.5 s,
+  Max-Q 28.3 kPa, 4.8 g, payload 8.8 t, 18.8 t of propellant left** (the twin
+  had said cutoff T+553.0 s with 19.1 t). Satellite `gryvin-powersat-a` is
+  deployed at `leo_return` as `asm-41142`, bound to `edge-40673`, switched
+  on, and earning about $320/tick. `plans/power_sat_launch.json` is
+  complete. Kit b (`kit-40320`) is still at `earth_baja` with no rocket.
+- The spent upper stage `asm_starter_lifter_1` is at `leo_return` with ~14 t
+  of propellant, venting, with no site program bound and live fault
+  warnings (cryo ullage, coolant loop A leak, SEU count). Not dealt with.
+- `deploy_kit`'s receipt does carry the new assembly id. The launch receipt
+  names the flight, not the assembly, so the daemon's `receipt_match` on
+  the assembly id missed it and halted; `--skip launch` carried on.
 - **The ascent controller is qualified on the live stand**, sha256
   `c6b14f74...`: empty at azimuth 90 (194 x 230 km, T+517.5 s, 28.2 t left)
   and 13 t at azimuth 133.63 (189 x 230 km, T+568.0 s, 15.2 t left). Both
