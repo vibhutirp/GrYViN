@@ -8,9 +8,10 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 - **Nothing has launched.** Two real actions have been sent from
   `plans/power_sat_1.json`. Step 1 registered the satellite blueprint (tick
   3266, receipt ok, `gryvin_powersat_v1` = `bp-39610`, $0). **Step 2,
-  `build_kit`, was refused by the server at $0** (tick 3290): a
-  `solar_power_transmitter` cannot be built on Earth. See "The power
-  satellite cannot be built on Earth" below. The plan is halted there.
+  `build_kit`, was refused by the server at $0** (tick 3296): this
+  two-transmitter blueprint "requires Vacuum Orbital Shipyard assembly". See
+  "The two-transmitter satellite was refused" below. The plan is halted
+  there. A test buy of the two refined inputs on Earth was also refused at $0.
   `asm_starter_lifter_1` is on the pad at `earth_baja` with 0 t of every
   propellant. Cash $3,971,908 at tick 3340. The stream is on epoch 9.
 - **The ascent controller is qualified on the live stand**, sha256
@@ -198,36 +199,35 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
   not possible until that threshold and a booster program are added.
 
-## The power satellite cannot be built on Earth
-The server's words: "requires Vacuum Orbital Shipyard assembly
-(use_local_fabrication=true at an orbital node with a deployed shipyard_core
-and required off-Earth BOM: 0.80t refined_rare, 0.90t zero_g_semiconductors)".
-- Rule, from the catalog: a module with a `fab_rare_t`, `fab_semiconductors_t`,
-  `fab_pgms_t` or `fab_thorium_t` input is orbit-only. That is
-  `solar_power_transmitter`, `compute_cluster`, `frame_shipyard`,
-  `nuclear_core`, `ntp_thruster`, `ion_thruster`, `mass_driver`. Everything
-  else, including `frame_orbital`, `shipyard_core`, `processor`,
-  `solar_array`, `radiator`, `power_beamer`, can be built on Earth.
-- So both Earth-paid markets the plan considered (beamed energy, compute)
-  need an orbital shipyard plus refined_rare and zero_g_semiconductors on site.
-- Inputs: `refine_rare_earths` (processor): 1.6 rare_earths -> 0.48
-  refined_rare. `fabricate_zero_g_semiconductors` (shipyard_core): 0.35
-  refined_rare + 0.9 silicon -> 0.55 semiconductors. One transmitter therefore
-  takes about 2.3 t rare_earths, 0.74 t silicon, 2.8 t structural_parts and
-  0.65 t avionics, roughly $45K of Earth goods.
-- Not known: whether Earth sells refined_rare or zero_g_semiconductors at all
-  (`spot_trade` describes them as exports Earth buys; one rival is bidding
-  $120K/t and $200K/t for them in `leo_freeflyer` and nobody is selling, which
-  suggests not). A 0.01 t test buy of each would settle it for about $2,100,
-  or $0 if refused.
-- Routes: (a) if Earth sells the two inputs, launch the whole bill of
-  materials (12.8 t) and `commission_shipyard_build` at a rival's public
-  shipyard in `leo_return` (deepkang $3,500/t, Bluehats $5,500/t; the tracker's
-  `/sites` lists them); (b) launch our own `frame_orbital` + `shipyard_core` +
-  `processor` + `solar_array` + `radiator` (12.25 t, Earth-buildable) with raw
-  materials and make the inputs in orbit: about 23 t with materials for one
-  single-transmitter satellite, at the edge of what the rocket lifts, with
-  unknown process rates.
+## The two-transmitter satellite was refused
+The server's words for `gryvin_powersat_v1` (frame_orbital + 2
+solar_power_transmitter + radiator): "requires Vacuum Orbital Shipyard
+assembly (use_local_fabrication=true at an orbital node with a deployed
+shipyard_core and required off-Earth BOM: 0.80t refined_rare, 0.90t
+zero_g_semiconductors)".
+- **What triggers it is not established.** It is not simply "a module with a
+  refined or semiconductor input": a rival sells an Earth-built, flown design
+  with a `compute_cluster` (same kind of inputs; frame_orbital, compute
+  cluster, 3 solar arrays, battery, 2 radiators, 11.9 t), another reports a
+  beamed-power satellite at `leo_return`, and most top earners have no
+  shipyard. (Rival listings are their own claims; the market totals, ~490
+  PFLOP and ~88 MWh per tick, back them up.)
+- Best guess: the spec auto-enforces `vacuum_only` above 300 m^2 of solar
+  area (also above 220 m^2 of radiator, 80 t of cargo, a shipyard frame, or
+  any nuclear/electric module). Two transmitters are 840 kW; one is 420 kW;
+  the flown compute design carries 360 kW. So **a one-transmitter satellite
+  (7.8 t, about $99K at Baja) may be buildable on Earth. Untested.** Two such
+  kits (15.6 t) fit one launch.
+- Settled by a test buy (tick 3416, both refused at $0): "Earth spot market
+  does not sell raw planetary ores or space exports ... mine/fabricate
+  off-Earth or buy from players via post_market_order". So refined_rare and
+  zero_g_semiconductors cannot be bought on Earth, and "raw planetary ores"
+  probably covers rare_earths too. Nobody is selling them on the orderbook;
+  one rival bids $120K/t and $200K/t. Fabricating in orbit therefore needs
+  mined ore and is out of reach for now.
+- If the one-transmitter build is refused as well, beamed power is closed to
+  us short of mining, and the fallback is a payload made only of modules
+  known to build on Earth.
 
 ## Site autonomy and the launch plan — what is not verified
 - The spec publishes the `step_site` I/O contract and the bus temperature
@@ -262,12 +262,12 @@ diameter / ablator / chutes can only be set through
 lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
-1. Team decision: which route to beamed power (see "The power satellite
-   cannot be built on Earth"), or a different first payload. The test buy
-   settles route (a).
-2. Rewrite the plan file for the chosen route. The ascent side needs no
-   change up to 22 t; anything heavier or on another azimuth wants a fresh
-   sweep in the twin.
+1. Register a one-transmitter blueprint ($0) and try `build_assembly` packed
+   (about $99K if accepted, $0 if refused). That settles whether beamed power
+   is open to us.
+2. If accepted: rewrite the plan file for one or two such kits. The ascent
+   side needs no change up to 22 t; two kits plus spares is 16.6 t, which the
+   stand has not flown but the calibrated twin covers.
 3. Still open from before: the launch gate thresholds, the spent upper stage
    (scrap or vent), and the `cme_storm` / `orbital_conjunction` stand runs.
 Live differences from the protocol ICD, found by the ingestor: retention is

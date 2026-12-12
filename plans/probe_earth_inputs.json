@@ -1,0 +1,14 @@
+{
+  "plan_id": "probe-earth-inputs-v1",
+  "notes": "One-off question to the server: does Earth sell the two refined inputs a solar_power_transmitter needs? 0.01 t of each, about $2,100 if both fill, $0 if refused.",
+  "steps": [
+    {
+      "id": "test_buy",
+      "guards": [{"guard": "cash_at_least", "usd": 100000}],
+      "actions": [
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "refined_rare", "delta_tonnes": 0.01},
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "zero_g_semiconductors", "delta_tonnes": 0.01}
+      ]
+    }
+  ]
+}
