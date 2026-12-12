@@ -1,0 +1,51 @@
+{
+  "plan_id": "first-orbit-leo-return-v1",
+  "notes": "Baja -> leo_return at azimuth 133.63 with the exact refuel load from CLAUDE.md. Each step needs the team's go-ahead: the daemon sends a step only when it is named in --allow.",
+  "steps": [
+    {
+      "id": "buy_propellant",
+      "guards": [{"guard": "cash_at_least", "usd": 300000}],
+      "actions": [
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "lox", "delta_tonnes": 414.1},
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "lch4", "delta_tonnes": 90.2},
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "lh2", "delta_tonnes": 15.8}
+      ]
+    },
+    {
+      "id": "refuel",
+      "guards": [{"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "earth_baja"}],
+      "actions": [
+        {"kind": "refuel_assembly", "assembly_id": "asm_starter_lifter_1",
+         "lox_tonnes": 414.1, "lch4_tonnes": 90.2, "lh2_tonnes": 15.8}
+      ]
+    },
+    {
+      "id": "upload",
+      "actions": [
+        {"kind": "upload_flight_software", "name": "ascent_v1_{sha8}", "phase": "ascent",
+         "source_file": "flight_sw/ascent_v1.py", "lint_entry": "step"}
+      ]
+    },
+    {
+      "id": "bind",
+      "actions": [
+        {"kind": "bind_flight_software", "assembly_id": "asm_starter_lifter_1", "phase": "ascent",
+         "program_id": "{upload.created_id}"}
+      ]
+    },
+    {
+      "id": "launch",
+      "guards": [
+        {"guard": "weather_clear"},
+        {"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "earth_baja"},
+        {"guard": "assembly_fuel_at_least", "assembly_id": "asm_starter_lifter_1", "t": 519.0}
+      ],
+      "actions": [
+        {"kind": "launch_transit", "assembly_id": "asm_starter_lifter_1",
+         "destination_node": "leo_return", "launch_azimuth_deg": 133.63}
+      ],
+      "receipt_match": ["asm_starter_lifter_1"],
+      "await_flight": {"assembly_id": "asm_starter_lifter_1", "timeout_ticks": 14}
+    }
+  ]
+}
