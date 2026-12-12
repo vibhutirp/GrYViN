@@ -1,0 +1,9 @@
+# Never upload secrets or local state to the Azure build.
+.env
+*.secret
+.git
+.claude
+tracker/out
+docs
+runs
+**/__pycache__
