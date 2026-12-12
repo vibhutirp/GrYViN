@@ -8,8 +8,9 @@ from vehicle import starter_lifter
 import ascent_v1
 
 # clamp/sqrt/... are VM builtins; the twin supplies them the same way.
-for _n in ("sqrt", "sin", "cos", "atan2", "hypot", "exp", "log", "pow",
-           "degrees", "radians", "floor", "ceil", "fabs"):
+for _n in ("sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
+           "hypot", "exp", "log", "log10", "pow", "degrees", "radians",
+           "floor", "ceil", "fabs", "isnan", "isinf"):
     setattr(ascent_v1, _n, getattr(math, _n))
 ascent_v1.clamp = lambda x, lo, hi: lo if x < lo else (hi if x > hi else x)
 
@@ -17,9 +18,11 @@ BAJA = {"id": "earth_baja", "lat_deg": 30.97, "elevation_m": 45.0,
         "min_azimuth_deg": 80.0, "max_azimuth_deg": 200.0}
 
 
-def fly(seed=None, wind=6.22, target_alt=400000.0, verbose=False, max_s=900.0):
-    sim = AscentSim(starter_lifter(), BAJA, target_alt_m=target_alt,
-                    live_wind_shear_ms=wind, seed=seed)
+def fly(seed=None, wind=6.22, target_alt=400000.0, verbose=False, max_s=900.0,
+        azimuth=90.0, payload_t=0.0):
+    sim = AscentSim(starter_lifter(payload_t), BAJA, target_alt_m=target_alt,
+                    live_wind_shear_ms=wind, seed=seed,
+                    launch_azimuth_deg=azimuth)
     mem, last_thr, e = {}, 1.0, None
     while sim.t < max_s and sim.dead is None:
         cmd = ascent_v1.step(sim.telem(e), mem)

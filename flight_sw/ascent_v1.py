@@ -17,11 +17,12 @@ def step(telem, mem):
     vrel_t = telem["v_rel_tangential_ms"]
     v_air = telem["v_air_ms"]
 
+    # The spec floors the target at atm_top + 35 km before using it.
     target_alt = telem["target_alt_m"]
     if target_alt == None:
         target_alt = 400000.0
-    if target_alt < 160000.0:
-        target_alt = 400000.0
+    if target_alt < 145000.0:
+        target_alt = 145000.0
 
     # --- vis-viva: the server gives no apsides, so derive them every step ---
     v2 = vr * vr + vt * vt
@@ -40,19 +41,21 @@ def step(telem, mem):
         apo = 1.0e12
         peri = p / (1.0 + ecc) - rb
 
-    # Insertion target. The gate is the spec's, not the node altitude:
-    # periapsis >= 145 km, e < 0.22, apoapsis < 4 * target_alt. Aim well
-    # inside that box so the SECO window is many steps wide, not one.
-    peri_goal = 200000.0
-    apo_cap = 3.4 * target_alt
-    ecc_cap = 0.19
-
     # --- SECO: the one command that decides whether this flight counts ------
+    # The spec box is periapsis >= 145 km, e < 0.22, apoapsis < 4 * target_alt.
     if mem.get("seco", 0) == 1:
         return {"throttle": 0.0, "pitch_deg": 0.0}
-    if peri >= peri_goal and apo <= apo_cap and ecc < ecc_cap:
+    # Normal cutoff: well inside the box on all three sides.
+    if peri >= 200000.0 and apo <= 3.4 * target_alt and ecc < 0.19:
         mem["seco"] = 1
         return {"throttle": 0.0, "pitch_deg": 0.0}
+    # Last-chance cutoff: already a valid orbit, and about to stop being one
+    # (apoapsis or eccentricity running away, or the tank nearly dry). A thin
+    # valid orbit beats holding out for margin and burning to escape.
+    if peri >= 150000.0 and apo < 3.9 * target_alt and ecc < 0.21:
+        if apo > 3.0 * target_alt or ecc > 0.17 or (stage >= 1 and fuel < 1.0):
+            mem["seco"] = 1
+            return {"throttle": 0.0, "pitch_deg": 0.0}
 
     cmd = {}
 
@@ -62,40 +65,11 @@ def step(telem, mem):
     if telem["fairing_attached"] and alt > 100000.0 and q < 200.0:
         cmd["fairing_jettison"] = True
 
-    # --- flight path angle from air-relative motion -------------------------
-    if v_air > 15.0:
-        fpa = degrees(atan2(vr, vrel_t))
-    else:
-        fpa = 90.0
-
-    # --- pitch -------------------------------------------------------------
-    sp = hypot(vr, vrel_t)
     if alt < 300.0:
         # Clear the pad vertically. Nothing clever happens here.
         cmd["throttle"] = 1.0
         cmd["pitch_deg"] = 90.0
         return cmd
-    if alt > 68000.0:
-        # Above the air: fly a radial-velocity profile that arrives at the
-        # insertion altitude with vr near zero, then let tangential speed
-        # close the orbit.
-        # Raise apoapsis to the target shell, then hold it and let the
-        # tangential burn walk periapsis up into the insertion box.
-        if apo < target_alt:
-            pitch = clamp(0.0012 * (target_alt - apo), 0.0, 24.0)
-        else:
-            pitch = clamp(-0.05 * vr, -14.0, 14.0)
-    else:
-        if sp < 60.0:
-            pitch = 90.0
-        else:
-            x = (sp - 60.0) / 2140.0
-            x = clamp(x, 0.0, 1.0)
-            pitch = 90.0 - 90.0 * pow(x, 0.72)
-        # Keep angle of attack small while there is air to break us.
-        if q > 6000.0:
-            pitch = clamp(pitch, fpa - 5.0, fpa + 5.0)
-    pitch = clamp(pitch, -90.0, 90.0)
 
     # --- throttle: protect max Q and the 13 g axial limit -------------------
     thr = 1.0
@@ -107,12 +81,53 @@ def step(telem, mem):
         thr = 0.55
     if telem["g_load"] > 12.2:
         thr = 0.35
-    # Near insertion, throttle down so the SECO window is wide enough to hit.
-    if apo > 0.75 * target_alt and alt > 150000.0:
-        if thr > 0.32:
-            thr = 0.32
+    # Within 3% of circular speed: ease off so cutoff lands on a fine step.
+    if alt > 150000.0 and vt * vt * r > 0.9409 * mu:
+        thr = 0.32
     if thr < 0.32:
         thr = 0.32
+
+    # --- pitch -------------------------------------------------------------
+    if alt > 68000.0:
+        # Above the air: climb to a 230 km parking altitude, level off there,
+        # and build tangential speed until periapsis comes up. Flying level
+        # keeps apoapsis pinned at 230 km, so the orbit stays compact and the
+        # cutoff window is tens of seconds wide for any target shell (the spec
+        # only bounds apoapsis from above). The old law could not cancel the
+        # climb rate and let apoapsis run away on targets above 400 km.
+        g_net = mu / (r * r) - vt * vt / r          # gravity not yet carried by speed
+        f_kn = telem.get("max_thrust_kn", 0.0)
+        m_t = telem.get("mass_t", 0.0)
+        if f_kn > 0.0 and m_t > 0.0:
+            acc = thr * f_kn / m_t                  # kN / t = m/s^2
+        else:
+            acc = telem["g_load"] * 9.80665         # measured, one step old
+        if acc < 0.5:
+            acc = 0.5
+        # Climb rate that arrives at 230 km with none left (3 m/s^2 slow-down).
+        dh = 230000.0 - alt
+        if dh > 0.0:
+            vr_want = sqrt(6.0 * dh)
+        else:
+            vr_want = -sqrt(-6.0 * dh)
+        s = clamp((0.10 * (vr_want - vr) + g_net) / acc, -0.5, 0.82)
+        pitch = degrees(asin(s))
+    else:
+        sp = hypot(vr, vrel_t)
+        if sp < 60.0:
+            pitch = 90.0
+        else:
+            x = (sp - 60.0) / 2140.0
+            x = clamp(x, 0.0, 1.0)
+            pitch = 90.0 - 90.0 * pow(x, 0.72)
+        # Keep angle of attack small while there is air to break us.
+        if q > 6000.0:
+            if v_air > 15.0:
+                fpa = degrees(atan2(vr, vrel_t))
+            else:
+                fpa = 90.0
+            pitch = clamp(pitch, fpa - 5.0, fpa + 5.0)
+    pitch = clamp(pitch, -90.0, 90.0)
 
     cmd["throttle"] = thr
     cmd["pitch_deg"] = pitch

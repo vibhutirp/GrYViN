@@ -19,7 +19,8 @@ ALLOWED_CALLS = {
 MAX_BYTES = 24576
 
 def lint(path, entry):
-    src = open(path, "rb").read()
+    with open(path, "rb") as fh:
+        src = fh.read()
     errs = []
     if len(src) > MAX_BYTES:
         errs.append(f"source {len(src)} B exceeds {MAX_BYTES} B")

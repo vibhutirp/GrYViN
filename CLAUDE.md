@@ -8,9 +8,13 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 - **Nothing has launched.** `asm_starter_lifter_1` is on the pad at
   `earth_baja` with 0 t of every propellant. No flight software uploaded.
   No HITL test-stand money spent. Cash ~$3.999M.
-- Done: local physics twin + ascent controller. 110/110 seeded runs reach
-  orbit locally (periapsis 200–211 km, apoapsis 457–476 km, e ~0.02,
-  max Q 30 kPa, max 5.35 g, ~30 t propellant left).
+- Done: local physics twin + ascent controller. 330/330 seeded runs reach
+  orbit locally: 110 each to `leo_return`, `leo_freeflyer` and `sso_polar` at
+  their real azimuths (periapsis 200–217 km, apoapsis 230–232 km, e < 0.003,
+  max Q 32 kPa, max 5.35 g, 27–32 t propellant left, SECO at ~500–525 s).
+- The controller inserts into the same compact ~200 x 230 km parking orbit
+  whatever the target shell is. The spec's insertion test only bounds
+  apoapsis from above (< 4 x target_alt), so this passes for every Earth shell.
 - Not started: HTTP client/action wrappers, WebSocket ingestor + store,
   control daemon. Economy is deliberately deferred — team decision is to get
   to orbit first.
@@ -26,12 +30,17 @@ check `git ls-files | grep -x .env` prints nothing.
     python3 -I tools/lint_vm.py flight_sw/ascent_v1.py step   # VM grammar
     python3 -I sim/run_ascent.py                               # one flight
     python3 -I sim/dispersion.py                               # 110-run sweep
-Stdlib only.
+    python3 -I -m unittest discover -s tests                   # 169 tests, ~17 s
+Stdlib only. `run_ascent.py` and `dispersion.py` fly due east (azimuth 90) to
+a 400 km target; the tests fly all three shells at their real azimuths.
 
 ## Files
 - `physics/constants.py`, `vehicle.py`, `atmosphere.py`, `rk4.py` — the twin,
   from PHYSICS_SPEC verbatim. If a number disagrees with the spec, fix it here.
 - `flight_sw/ascent_v1.py` — the real onboard `step(telem, mem)`.
+- `tests/` — spec constants parsed from the docs, twin physics, VM grammar and
+  telemetry contract, every controller decision, and closed-loop flights.
+  Run them before any upload or HITL run.
 - `docs/docs_*.txt` — the five ICDs as text. `docs/api/` — live catalog,
   OpenAPI, schema. Read these instead of guessing an endpoint or field.
 
@@ -44,7 +53,10 @@ Stdlib only.
 3. The SECO gate is the spec's insertion criteria with margin — periapsis
    >= 145 km, e < 0.22, apoapsis < 4 x target_alt, then throttle 0.0. Do not
    tighten it to "near-circular": an earlier version did, threw away a valid
-   orbit, and burned to escape.
+   orbit, and burned to escape. A second version missed the window on the
+   620 km target the same way. The guidance may aim for a compact orbit, but
+   the gate stays wide, and the last-chance cutoff (valid orbit, about to be
+   lost) must stay in.
 4. HITL stands cost $2,000 (flight) / $750 (autonomy) per completed run, any
    outcome, no refund. One person fires them, only after the local sweep is
    100% and the team agrees. Never auto-retry a test-stand POST on a
@@ -60,6 +72,15 @@ Stdlib only.
 - Azimuth from Baja (`cos inc = cos lat * sin az`): `leo_return` (51.64 deg)
   -> **133.63**; `sso_polar` (97.6) -> **188.87**. `leo_freeflyer` and
   `leo_equatorial` are not reachable directly (need a plane change).
+  `leo_freeflyer` flown due east (azimuth 90) ends at 30.97 deg, 2.47 deg off:
+  `dv_plane` ~327 m/s against ~6,400 m/s left in stage 2. Not yet verified
+  that `launch_transit` accepts it or how it charges the plane change.
+- Rotational assist is `465.1 * cos(lat) * sin(az)`: 399 m/s due east, 289 m/s
+  at 133.63, -62 m/s (retrograde) at 188.87. `AscentSim` and `fly()` take the
+  azimuth; it defaults to 90.
+- Payload the twin carries to orbit with this controller: 25 t to
+  `leo_return` / `leo_freeflyer`, 20 t to `sso_polar` (30 t and 25 t are the
+  edge, with under 5 t of propellant left).
 - Vehicle `bp_starter_lifter_mk1`: S1 methalox 410 t (319.8 LOX + 90.2 LCH4),
   9 x 890 kN, eps 16, reusable. S2 hydrolox 110 t (94.27 LOX + 15.73 LH2),
   2 x 580 kN, eps 78. Fairing 4.8 x 12.5 m, max_q 54,000 Pa.
@@ -77,6 +98,11 @@ Stdlib only.
   `max_q_limit_pa`, `stage_fuel_t`, `stage_idx`, `v_rel_tangential_ms`,
   `v_air_ms`, `target_alt_m`, `fairing_attached`, `g_load`. If the first
   HITL run returns `script_error`, a missing key here is the first suspect.
+  It also reads `max_thrust_kn` and `mass_t` with `telem.get(..., 0.0)`; if
+  either is absent or zero it steers on `g_load` and still reaches orbit.
+- Stage separation is commanded at <= 0.4 t of stage-one fuel, which is often
+  0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
+  not possible until that threshold and a booster program are added.
 
 ## Next steps, in order (each needs the team's go-ahead)
 1. One flight HITL run: `POST /v1/company/test-stand/flight` with

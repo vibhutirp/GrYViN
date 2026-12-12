@@ -30,13 +30,19 @@ def apsides(r, vr, vt, mu, R):
 
 class AscentSim:
     def __init__(self, vehicle, spaceport, target_alt_m=400000.0,
-                 live_wind_shear_ms=0.0, seed=None, body=EARTH):
+                 live_wind_shear_ms=0.0, seed=None, body=EARTH,
+                 launch_azimuth_deg=90.0):
         self.body = body
         self.vh = vehicle
         self.sp = spaceport
         self.target_alt_m = target_alt_m
         self.live_wind = live_wind_shear_ms
-        self.v_rot = body["rot_vel_eq"] * math.cos(math.radians(spaceport["lat_deg"]))
+        # PHYSICS_SPEC section 2: v_rot = 465.1 * cos(lat) * sin(az). The default
+        # of 90 deg (due east) gives the full cos(lat) assist; pass the real
+        # launch azimuth, because 133.63 deg from Baja keeps only 72% of it.
+        self.launch_azimuth_deg = launch_azimuth_deg
+        self.v_rot = (body["rot_vel_eq"] * math.cos(math.radians(spaceport["lat_deg"]))
+                      * math.sin(math.radians(launch_azimuth_deg)))
 
         if seed is None:
             self.atm_disp, self.thrust_disp, self.wind_disp = 1.0, 1.0, 0.0
