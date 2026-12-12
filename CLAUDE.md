@@ -5,9 +5,13 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 30.97 N, elevation 45 m, launch azimuth corridor 80–200 deg).
 
 ## State as of this commit
-- **Nothing has launched and no action has ever been POSTed.**
+- **Nothing has launched.** One real action has been sent: step 1 of
+  `plans/power_sat_1.json` registered the satellite blueprint at tick 3266
+  (receipt ok, `gryvin_powersat_v1` = `bp-39610`, $0). That was the first
+  live use of the daemon's send path and receipt matching; both worked.
+  Step 2 (`build_kit`, ~$159K) is next and has not been approved.
   `asm_starter_lifter_1` is on the pad at `earth_baja` with 0 t of every
-  propellant. Cash $3,971,908 at tick 3091. Stand spend so far: three flight
+  propellant. Cash $3,971,908 at tick 3280. The stream is on epoch 9. Stand spend so far: three flight
   runs ($6,000: one died at T+0, two reached orbit) and one autonomy run ($750).
 - **The ascent controller is qualified on the live stand**, sha256
   `c6b14f74...`: empty at azimuth 90 (194 x 230 km, T+517.5 s, 28.2 t left)
@@ -33,8 +37,9 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 - Done: reentry twin + capsule entry controller. 480/480 local landings at
   6–14 t (see README "Status"). Not yet checked against the server.
 - Done: ground segment (`ground/`, `nav/`, `plans/`). The ingestor has run
-  against the live stream. The daemon's send path and receipts are tested
-  against a local fake only.
+  against the live stream. Plan progress lives in `runs/ground.db`
+  (gitignored), so on another machine mark finished steps with
+  `--skip STEP`; a resend under the same key is deduplicated by the server.
 
 ## Secrets
 The team token (`sr-...`) is the company's only credential: whoever has it can
