@@ -446,23 +446,27 @@ class PlanFileTests(Base):
         self.assertTrue(kit["packed"])
         self.assertEqual((kit["blueprint_id"], kit["node_id"]), (bp["name"], "earth_baja"))
 
-    def test_launch_plan_carries_the_built_kit_within_what_the_stand_flew(self):
+    def test_launch_plan_carries_both_built_kits_within_what_the_twin_flew(self):
         import hashlib
         mods = self._modules()
         kit = render_actions(load_plan(self.SINGLE)["steps"][1], {})[0]
+        kit_b = render_actions(load_plan(os.path.join(gh.ROOT, "plans", "power_sat_kit_b.json"))["steps"][0], {})[0]
+        self.assertEqual(dict(kit_b, label=kit["label"]), kit)          # identical but for the label
         plan = load_plan(self.LAUNCH)
         ids = [s["id"] for s in plan["steps"]]
         self.assertEqual(ids, ["buy_propellant", "refuel", "upload", "bind", "upload_site", "launch",
-                               "deploy", "bind_site", "switch_on"])
+                               "deploy_a", "deploy_b", "bind_site", "switch_on"])
         done = {"upload": {"created_id": "gnc-1"}, "upload_site": {"created_id": "edge-1"},
-                "deploy": {"created_id": "asm-sat-1"}}
+                "deploy_a": {"created_id": "asm-sat-1"}, "deploy_b": {"created_id": "asm-sat-2"}}
         built = {s["id"]: render_actions(s, done) for s in plan["steps"]}
 
         launch = built["launch"][0]
         self.assertEqual((launch["destination_node"], launch["launch_azimuth_deg"]), ("leo_return", 133.63))
-        self.assertEqual(launch["kits"], [kit["label"]])
+        self.assertEqual(launch["kits"], [kit["label"], kit_b["label"]])
         kit_t = sum(mods[k]["mass_t"] for k in ("frame_orbital", "solar_power_transmitter", "radiator"))
-        self.assertLessEqual(len(launch["kits"]) * kit_t + sum(launch["cargo"].values()), 13.0)
+        # 16.6 t: more than the 13 t the stand flew. tests/test_calibration.py
+        # flies exactly this mass in the calibrated twin.
+        self.assertAlmostEqual(len(launch["kits"]) * kit_t + sum(launch["cargo"].values()), 16.6, places=6)
         bought = {a["commodity"]: a["delta_tonnes"] for a in built["buy_propellant"]}
         self.assertEqual(bought, {"lox": 414.1, "lch4": 90.2, "lh2": 15.8, "structural_parts": 1.0})
         self.assertEqual(launch["cargo"], {"structural_parts": bought["structural_parts"]})
@@ -478,13 +482,18 @@ class PlanFileTests(Base):
             self.assertTrue(built[sid][0]["name"].endswith(stand_sha))
 
         # After arrival: deploy the same kit, bind the site program to it, switch it on.
-        self.assertEqual(built["deploy"][0]["kit_id"], kit["label"])
-        self.assertEqual(built["bind_site"][0], {"kind": "bind_site_autonomy", "assembly_id": "asm-sat-1",
-                                                 "program_id": "edge-1"})
-        self.assertEqual(built["switch_on"][0], {"kind": "set_policy", "assembly_id": "asm-sat-1",
-                                                 "enabled": True, "duty_cycle": 1.0})
-        with self.assertRaises(ValueError):          # no deploy receipt id, no bind
-            render_actions(plan["steps"][7], {"upload_site": {"created_id": "edge-1"}, "deploy": {"created_id": None}})
+        self.assertEqual(built["deploy_a"][0]["kit_id"], kit["label"])
+        self.assertEqual(built["deploy_b"][0]["kit_id"], kit_b["label"])
+        self.assertEqual(built["bind_site"], [
+            {"kind": "bind_site_autonomy", "assembly_id": "asm-sat-1", "program_id": "edge-1"},
+            {"kind": "bind_site_autonomy", "assembly_id": "asm-sat-2", "program_id": "edge-1"}])
+        self.assertEqual(built["switch_on"], [
+            {"kind": "set_policy", "assembly_id": "asm-sat-1", "enabled": True, "duty_cycle": 1.0},
+            {"kind": "set_policy", "assembly_id": "asm-sat-2", "enabled": True, "duty_cycle": 1.0}])
+        with self.assertRaises(ValueError):          # a deploy receipt without an id: no bind
+            render_actions(plan["steps"][8], {"upload_site": {"created_id": "edge-1"},
+                                              "deploy_a": {"created_id": "asm-sat-1"},
+                                              "deploy_b": {"created_id": None}})
 
     def test_a_pinned_source_that_changed_is_refused(self):
         step = {"id": "upload_site", "actions": [
@@ -498,8 +507,8 @@ class PlanFileTests(Base):
         r = self.runner(plan)
         r.skip("buy_propellant")
         self.assertEqual(r.state["index"], 1)
-        r.skip("deploy", "asm-sat-9")
-        self.assertEqual(r.step_state("deploy")["created_id"], "asm-sat-9")
+        r.skip("deploy_a", "asm-sat-9")
+        self.assertEqual(r.step_state("deploy_a")["created_id"], "asm-sat-9")
 
     def test_explain_runs_on_an_empty_database_and_sends_nothing(self):
         lines = []

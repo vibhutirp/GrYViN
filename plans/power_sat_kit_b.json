@@ -1,0 +1,14 @@
+{
+  "plan_id": "power-sat-kit-b-v1",
+  "notes": "A second packed one-transmitter power satellite, identical to gryvin-powersat-a, for the same launch. About $98,790.",
+  "steps": [
+    {
+      "id": "build_kit_b",
+      "guards": [{"guard": "cash_at_least", "usd": 600000}],
+      "actions": [
+        {"kind": "build_assembly", "blueprint_id": "gryvin_powersat_s1", "node_id": "earth_baja",
+         "packed": true, "label": "gryvin-powersat-b"}
+      ]
+    }
+  ]
+}

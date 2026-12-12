@@ -5,13 +5,14 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 30.97 N, elevation 45 m, launch azimuth corridor 80–200 deg).
 
 ## State as of this commit
-- **Nothing has launched, but a satellite is built.** The packed kit
-  `gryvin-powersat-a` (`kit-40145`, blueprint `gryvin_powersat_s1` =
-  `bp-40143`: frame_orbital + 1 solar_power_transmitter + 1 radiator, 7.8 t)
-  is at `earth_baja`. It cost $98,790 at tick 3508. An earlier two-transmitter
-  blueprint (`bp-39610`) was refused as orbit-only; see "What builds on
-  Earth" below. `asm_starter_lifter_1` is on the pad with 0 t of every
-  propellant. Cash $3,873,118 at tick 3561. The stream is on epoch 9.
+- **Nothing has launched, but two satellites are built.** Packed kits
+  `gryvin-powersat-a` (`kit-40145`) and `gryvin-powersat-b` (`kit-40320`)
+  are at `earth_baja`: blueprint `gryvin_powersat_s1` = `bp-40143`,
+  frame_orbital + 1 solar_power_transmitter + 1 radiator, 7.8 t and $98,790
+  each. An earlier two-transmitter blueprint (`bp-39610`) was refused as
+  orbit-only; see "What builds on Earth" below. `asm_starter_lifter_1` is on
+  the pad with 0 t of every propellant. Cash $3,774,328 at tick 3613. The
+  stream is on epoch 9.
 - Next is `plans/power_sat_launch.json`, step 1 (`buy_propellant`, ~$90K).
   Nothing in it has been sent.
 - **The ascent controller is qualified on the live stand**, sha256
@@ -29,8 +30,9 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
   The live server ends the ascent itself 2 s after the orbit is valid.
 - **Team business plan (v2): beamed-power satellites in `leo_return`.** One
   transmitter per satellite, because that is what the server will build on
-  Earth. Launch 1 is `plans/power_sat_launch.json`: the kit above plus 1 t of
-  spare structural_parts, 8.8 t on board.
+  Earth. Launch 1 is `plans/power_sat_launch.json`: both kits plus 1 t of
+  spare structural_parts, 16.6 t on board (the stand flew 13 t; the twin
+  flies 16.6 t 110/110 with at least 11.5 t of propellant left).
 - The satellite's site program `flight_sw/site_power_v1.py` (sha256
   `fabc983c...`) survived the stand's `kessler_debris` scenario: 72 ticks,
   health 1.0, full duty, 14 conjunctions avoided, no VM fault. `cme_storm`
@@ -94,7 +96,8 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   `leo_return` at 133.63 with nothing on board. Superseded (the team plan
   says no empty launches).
 - `plans/power_sat_single.json` — DONE live: registered the one-transmitter
-  blueprint and built the kit. `plans/probe_earth_inputs.json` — DONE live:
+  blueprint and built kit a. `plans/power_sat_kit_b.json` — DONE live: kit
+  b. `plans/probe_earth_inputs.json` — DONE live:
   the refused test buy. Both are kept as the record of what was sent.
 - `plans/power_sat_launch.json` — fuel, upload and bind both programs
   (pinned by sha256 to what the stands qualified), launch with the kit and
@@ -258,13 +261,11 @@ diameter / ablator / chutes can only be set through
 lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
-1. Decide whether to build a second kit for the same launch (add it to
-   `kits` in `plans/power_sat_launch.json`; a test caps the manifest at the
-   13 t the stand flew, so raise that with the twin's 16.6 t sweep in hand).
-2. Run `plans/power_sat_launch.json` through `ground/daemon.py --live
+1. Run `plans/power_sat_launch.json` through `ground/daemon.py --live
    --allow <step>` with the ingestor running, one step at a time. Home
    weather flips between clear, caution and scrub within tens of ticks; the
    launch step waits for `clear`.
+2. After both satellites are earning, deal with the spent upper stage.
 3. Still open: the launch gate thresholds, the spent upper stage (scrap or
    vent), and the `cme_storm` / `orbital_conjunction` stand runs.
 4. Confirm earnings for ~20 ticks before a second launch, which needs a

@@ -162,6 +162,21 @@ class PowerSatelliteLaunch(unittest.TestCase):
                 self.assertLess(r["max_q_pa"], 0.75 * 54000.0, label)
                 self.assertLess(r["max_g"], 8.0, label)
 
+    def test_two_kits_and_spares_16_6_t_to_leo_return(self):
+        # What plans/power_sat_launch.json carries. Heavier than either stand
+        # run, so the margins here are the twin's word alone.
+        for seed in (None, 1, 2, 3, 4, 5):
+            for wind in (0.0, 6.22, 26.0, 40.0):
+                r = helpers.fly_traced(azimuth=133.63, target_alt=400.0e3, seed=seed, wind=wind,
+                                       payload_t=16.6)
+                label = "seed=%s wind=%s" % (seed, wind)
+                self.assertTrue(r["ok"], label)
+                self.assertGreaterEqual(r["peri_m"], 195.0e3, label)
+                self.assertLess(r["apo_m"], 300.0e3, label)
+                self.assertGreater(r["prop_left_t"], 10.0, label)
+                self.assertLess(r["max_q_pa"], 0.75 * 54000.0, label)
+                self.assertLess(r["max_g"], 8.0, label)
+
     def test_upper_stage_cannot_take_a_power_satellite_on_to_geo(self):
         # ~4.2 km/s is the cheapest LEO -> geo_ring window nav/windows.py finds.
         # Recorded so nobody plans Phase 2 on the starter upper stage.
