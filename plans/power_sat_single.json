@@ -1,0 +1,21 @@
+{
+  "plan_id": "power-sat-single-v1",
+  "notes": "Does a ONE-transmitter power satellite build on Earth? The two-transmitter blueprint was refused as orbit-only (plans/power_sat_1.json). frame_orbital + solar_power_transmitter + radiator: 7.8 t, 420 kW, heat 71 kW made against 222 kW shed. Registering is $0; the build is about $99K if accepted and $0 if refused. Only these two steps: the launch gets its own plan once the answer is known.",
+  "steps": [
+    {
+      "id": "register_blueprint",
+      "actions": [
+        {"kind": "register_blueprint", "name": "gryvin_powersat_s1", "frame": "frame_orbital",
+         "modules": ["solar_power_transmitter", "radiator"]}
+      ]
+    },
+    {
+      "id": "build_kit",
+      "guards": [{"guard": "cash_at_least", "usd": 600000}],
+      "actions": [
+        {"kind": "build_assembly", "blueprint_id": "gryvin_powersat_s1", "node_id": "earth_baja",
+         "packed": true, "label": "gryvin-powersat-a"}
+      ]
+    }
+  ]
+}

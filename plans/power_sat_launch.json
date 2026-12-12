@@ -1,22 +1,7 @@
 {
-  "plan_id": "power-sat-1-leo-return-v1",
-  "notes": "BLOCKED AT STEP 2 (tick 3290): the server refused build_kit at $0 with \"requires Vacuum Orbital Shipyard assembly (use_local_fabrication=true at an orbital node with a deployed shipyard_core and required off-Earth BOM: 0.80t refined_rare, 0.90t zero_g_semiconductors)\". Why this blueprint is orbit-only is not established (two transmitters may cross a size limit; a one-transmitter design has not been tried). Step 1 (blueprint bp-39610) did succeed. Do not resend; see the handoff doc for the routes that remain. Original intent: Launch 1 of the team's business plan: one beamed-power satellite (frame_orbital + 2 solar_power_transmitter + 1 radiator, 11.6 t) as a packed kit, plus 1 t of spare structural_parts, to leo_return at azimuth 133.63. 12.6 t on board; the stand flew 13 t on this azimuth with 15.2 t of propellant left. Each step needs the team's go-ahead: the daemon sends a step only when it is named in --allow. Not verified against the server: that deploy_kit's receipt carries the new assembly id as created_id (if it does not, the daemon halts at bind_site and a person supplies it with --skip deploy=<assembly id>), and where the spare parts must sit for a $0 repair.",
+  "plan_id": "power-sat-launch-1-v1",
+  "notes": "Launch 1: the packed one-transmitter power satellite 'gryvin-powersat-a' (kit-40145, 7.8 t, built at earth_baja at tick 3508 by plans/power_sat_single.json) plus 1 t of spare structural_parts, to leo_return at azimuth 133.63. 8.8 t on board; the stand flew 13 t on this azimuth. Each step needs the team's go-ahead: the daemon sends a step only when it is named in --allow. Not verified against the server: that deploy_kit's receipt carries the new assembly id as created_id (if not, the daemon halts at bind_site and a person supplies it with --skip deploy=<assembly id>); where the spare parts must sit for a $0 repair; what to do with the spent upper stage.",
   "steps": [
-    {
-      "id": "register_blueprint",
-      "actions": [
-        {"kind": "register_blueprint", "name": "gryvin_powersat_v1", "frame": "frame_orbital",
-         "modules": ["solar_power_transmitter", "solar_power_transmitter", "radiator"]}
-      ]
-    },
-    {
-      "id": "build_kit",
-      "guards": [{"guard": "cash_at_least", "usd": 600000}],
-      "actions": [
-        {"kind": "build_assembly", "blueprint_id": "gryvin_powersat_v1", "node_id": "earth_baja",
-         "packed": true, "label": "gryvin-powersat-1"}
-      ]
-    },
     {
       "id": "buy_propellant",
       "guards": [{"guard": "cash_at_least", "usd": 300000}],
@@ -68,7 +53,7 @@
       "actions": [
         {"kind": "launch_transit", "assembly_id": "asm_starter_lifter_1",
          "destination_node": "leo_return", "launch_azimuth_deg": 133.63,
-         "kits": ["gryvin-powersat-1"], "cargo": {"structural_parts": 1.0}}
+         "kits": ["gryvin-powersat-a"], "cargo": {"structural_parts": 1.0}}
       ],
       "receipt_match": ["asm_starter_lifter_1"],
       "await_flight": {"assembly_id": "asm_starter_lifter_1", "timeout_ticks": 14}
@@ -77,7 +62,7 @@
       "id": "deploy",
       "guards": [{"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "leo_return"}],
       "actions": [
-        {"kind": "deploy_kit", "kit_id": "gryvin-powersat-1"}
+        {"kind": "deploy_kit", "kit_id": "gryvin-powersat-a"}
       ]
     },
     {
