@@ -17,9 +17,16 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
   `site_power_v1_fabc983c` (`edge-40673`). 1 t of structural_parts and a
   little spare LOX/LH2 are in inventory at `earth_baja`. Cash $3,651,863 at
   tick 3777. The stream is on epoch 9.
-- Next is `plans/power_sat_launch.json`, step 6 (`launch`). Steps 1-5 are
-  done live; the launch has NOT been sent and needs the team's go-ahead and
-  a look at `leo_return` risk (it swung between ~40% and 100% in 300 ticks).
+- **The rocket carries 13.5 t of cargo, so one kit per launch.** A launch
+  with both kits was refused at $0 (tick 3818): "payload mass 16.6t (cargo
+  1.0t + kits 15.6t) exceeds cargo capacity 13.5t". The twin's 22 t figure
+  is what the rocket can lift, not what the server lets it carry.
+- Next is `plans/power_sat_launch.json`, step 6 (`launch`), now kit a plus
+  1 t of spares (8.8 t). Steps 1-5 are done live. The first launch attempt
+  is recorded as failed in the daemon state, so send with `--retry launch`.
+  Needs the team's go-ahead. Kit b waits for a second rocket.
+- At tick 3850: `leo_return` risk 100% with 5 t of debris; beamed energy
+  $225/MWh with supply 231 of capacity 133.
 - **The ascent controller is qualified on the live stand**, sha256
   `c6b14f74...`: empty at azimuth 90 (194 x 230 km, T+517.5 s, 28.2 t left)
   and 13 t at azimuth 133.63 (189 x 230 km, T+568.0 s, 15.2 t left). Both

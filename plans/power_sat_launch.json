@@ -1,6 +1,6 @@
 {
   "plan_id": "power-sat-launch-1-v2",
-  "notes": "Launch 1: two packed one-transmitter power satellites, 'gryvin-powersat-a' (kit-40145) and 'gryvin-powersat-b' (kit-40320), 7.8 t each, built at earth_baja at ticks 3508 and 3598, plus 1 t of spare structural_parts, to leo_return at azimuth 133.63. 16.6 t on board: the stand has flown 13 t on this azimuth; the calibrated twin flies 16.6 t 110/110 with at least 11.5 t of propellant left. Each step needs the team's go-ahead: the daemon sends a step only when it is named in --allow. Not verified against the server: that deploy_kit's receipt carries the new assembly id as created_id (if not, the daemon halts at bind_site and a person supplies it with --skip deploy_a=<assembly id>); where the spare parts must sit for a $0 repair; what to do with the spent upper stage.",
+  "notes": "Launch 1: ONE packed one-transmitter power satellite, 'gryvin-powersat-a' (kit-40145, 7.8 t), plus 1 t of spare structural_parts, to leo_return at azimuth 133.63: 8.8 t. The rocket's cargo capacity is 13.5 t: a launch with both kits (16.6 t) was refused at tick 3818, 'payload mass 16.6t (cargo 1.0t + kits 15.6t) exceeds cargo capacity 13.5t'. Kit 'gryvin-powersat-b' (kit-40320) stays at earth_baja for a later launch. Steps 1-5 are done live. Not verified: that deploy_kit's receipt carries the new assembly id (if not, --skip deploy_a=<assembly id>); where spares must sit for a $0 repair; what to do with the spent upper stage.",
   "steps": [
     {
       "id": "buy_propellant",
@@ -116,8 +116,7 @@
           "destination_node": "leo_return",
           "launch_azimuth_deg": 133.63,
           "kits": [
-            "gryvin-powersat-a",
-            "gryvin-powersat-b"
+            "gryvin-powersat-a"
           ],
           "cargo": {
             "structural_parts": 1.0
@@ -149,32 +148,11 @@
       ]
     },
     {
-      "id": "deploy_b",
-      "guards": [
-        {
-          "guard": "assembly_at",
-          "assembly_id": "asm_starter_lifter_1",
-          "node_id": "leo_return"
-        }
-      ],
-      "actions": [
-        {
-          "kind": "deploy_kit",
-          "kit_id": "gryvin-powersat-b"
-        }
-      ]
-    },
-    {
       "id": "bind_site",
       "actions": [
         {
           "kind": "bind_site_autonomy",
           "assembly_id": "{deploy_a.created_id}",
-          "program_id": "{upload_site.created_id}"
-        },
-        {
-          "kind": "bind_site_autonomy",
-          "assembly_id": "{deploy_b.created_id}",
           "program_id": "{upload_site.created_id}"
         }
       ]
@@ -185,12 +163,6 @@
         {
           "kind": "set_policy",
           "assembly_id": "{deploy_a.created_id}",
-          "enabled": true,
-          "duty_cycle": 1.0
-        },
-        {
-          "kind": "set_policy",
-          "assembly_id": "{deploy_b.created_id}",
           "enabled": true,
           "duty_cycle": 1.0
         }
