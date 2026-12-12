@@ -7,10 +7,13 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 ## State as of this commit
 - **Nothing has launched.** `asm_starter_lifter_1` is on the pad at
   `earth_baja` with 0 t of every propellant. No flight software uploaded.
-  No HITL test-stand money spent. Cash ~$3.999M.
+  No HITL test-stand money spent. Cash ~$3.991M: the drop is DSN fees from
+  telemetry pulls (see hard rule 7), not a launch or a test.
 - Done: local physics twin + ascent controller. 110/110 seeded runs reach
   orbit locally (periapsis 200–211 km, apoapsis 457–476 km, e ~0.02,
   max Q 30 kPa, max 5.35 g, ~30 t propellant left).
+- Done: reentry twin + capsule entry controller. 480/480 local landings at
+  6–14 t (see README "Status"). Not yet checked against the server.
 - Not started: HTTP client/action wrappers, WebSocket ingestor + store,
   control daemon. Economy is deliberately deferred — team decision is to get
   to orbit first.
@@ -26,12 +29,19 @@ check `git ls-files | grep -x .env` prints nothing.
     python3 -I tools/lint_vm.py flight_sw/ascent_v1.py step   # VM grammar
     python3 -I sim/run_ascent.py                               # one flight
     python3 -I sim/dispersion.py                               # 110-run sweep
+    python3 -I tools/lint_vm.py flight_sw/reentry_v1.py step
+    python3 -I sim/reentry_dispersion.py                       # 480-run reentry gate
+    python3 -I sim/reentry_dispersion.py --envelope            # entry-angle table
 Stdlib only.
 
 ## Files
 - `physics/constants.py`, `vehicle.py`, `atmosphere.py`, `rk4.py` — the twin,
   from PHYSICS_SPEC verbatim. If a number disagrees with the spec, fix it here.
-- `flight_sw/ascent_v1.py` — the real onboard `step(telem, mem)`.
+- `flight_sw/ascent_v1.py` — the real onboard ascent `step(telem, mem)`.
+- `physics/reentry.py` + `flight_sw/reentry_v1.py` + `sim/reentry_dispersion.py`
+  — reentry twin, capsule controller, and its gate. The twin's unverified
+  assumptions A1–A6 are in the module docstring; each is a constructor
+  argument so a HITL trace can correct it in one place.
 - `docs/docs_*.txt` — the five ICDs as text. `docs/api/` — live catalog,
   OpenAPI, schema. Read these instead of guessing an endpoint or field.
 
@@ -55,6 +65,10 @@ Stdlib only.
 6. VM grammar: `== None` not `is`; no lambda/class/try/with/del/assert/
    comprehensions; no `//=` `%=` `**=`; only `import math`; 24,576 B source,
    4,000 ops/step. Run the linter before any upload.
+7. Telemetry pulls cost money. `GET /v1/company/telemetry` is free only twice
+   per 16 ticks; every extra pull is billed $150–$5,000 (full state
+   $2,500–$25,000). Do not poll it. Read the WebSocket stream into a local
+   store and query that.
 
 ## Facts already worked out
 - Azimuth from Baja (`cos inc = cos lat * sin az`): `leo_return` (51.64 deg)
@@ -77,6 +91,15 @@ Stdlib only.
   `max_q_limit_pa`, `stage_fuel_t`, `stage_idx`, `v_rel_tangential_ms`,
   `v_air_ms`, `target_alt_m`, `fairing_attached`, `g_load`. If the first
   HITL run returns `script_error`, a missing key here is the first suspect.
+
+## Returning from orbit (why the reentry twin exists)
+Zero-g goods (ZBLAN, biopharma, zero-g semiconductors) only settle on Earth
+after physical reentry, and sell for $138k–$242k/t against ~$16–30k of inputs
+per batch. A <= 13 t capsule could bring ~8 t home per trip. Open questions:
+`shipyard_core` `fab_rate: 1.0` has no stated unit, and a capsule's
+diameter / ablator / chutes can only be set through
+`design_parametric_vehicle` (`HeatshieldSpec`); the plain `heatshield` module
+lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
 1. One flight HITL run: `POST /v1/company/test-stand/flight` with
