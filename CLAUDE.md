@@ -5,14 +5,14 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 30.97 N, elevation 45 m, launch azimuth corridor 80–200 deg).
 
 ## State as of this commit
-- **Nothing has launched.** One real action has been sent: step 1 of
-  `plans/power_sat_1.json` registered the satellite blueprint at tick 3266
-  (receipt ok, `gryvin_powersat_v1` = `bp-39610`, $0). That was the first
-  live use of the daemon's send path and receipt matching; both worked.
-  Step 2 (`build_kit`, ~$159K) is next and has not been approved.
+- **Nothing has launched.** Two real actions have been sent from
+  `plans/power_sat_1.json`. Step 1 registered the satellite blueprint (tick
+  3266, receipt ok, `gryvin_powersat_v1` = `bp-39610`, $0). **Step 2,
+  `build_kit`, was refused by the server at $0** (tick 3290): a
+  `solar_power_transmitter` cannot be built on Earth. See "The power
+  satellite cannot be built on Earth" below. The plan is halted there.
   `asm_starter_lifter_1` is on the pad at `earth_baja` with 0 t of every
-  propellant. Cash $3,971,908 at tick 3280. The stream is on epoch 9. Stand spend so far: three flight
-  runs ($6,000: one died at T+0, two reached orbit) and one autonomy run ($750).
+  propellant. Cash $3,971,908 at tick 3340. The stream is on epoch 9.
 - **The ascent controller is qualified on the live stand**, sha256
   `c6b14f74...`: empty at azimuth 90 (194 x 230 km, T+517.5 s, 28.2 t left)
   and 13 t at azimuth 133.63 (189 x 230 km, T+568.0 s, 15.2 t left). Both
@@ -198,6 +198,37 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
   not possible until that threshold and a booster program are added.
 
+## The power satellite cannot be built on Earth
+The server's words: "requires Vacuum Orbital Shipyard assembly
+(use_local_fabrication=true at an orbital node with a deployed shipyard_core
+and required off-Earth BOM: 0.80t refined_rare, 0.90t zero_g_semiconductors)".
+- Rule, from the catalog: a module with a `fab_rare_t`, `fab_semiconductors_t`,
+  `fab_pgms_t` or `fab_thorium_t` input is orbit-only. That is
+  `solar_power_transmitter`, `compute_cluster`, `frame_shipyard`,
+  `nuclear_core`, `ntp_thruster`, `ion_thruster`, `mass_driver`. Everything
+  else, including `frame_orbital`, `shipyard_core`, `processor`,
+  `solar_array`, `radiator`, `power_beamer`, can be built on Earth.
+- So both Earth-paid markets the plan considered (beamed energy, compute)
+  need an orbital shipyard plus refined_rare and zero_g_semiconductors on site.
+- Inputs: `refine_rare_earths` (processor): 1.6 rare_earths -> 0.48
+  refined_rare. `fabricate_zero_g_semiconductors` (shipyard_core): 0.35
+  refined_rare + 0.9 silicon -> 0.55 semiconductors. One transmitter therefore
+  takes about 2.3 t rare_earths, 0.74 t silicon, 2.8 t structural_parts and
+  0.65 t avionics, roughly $45K of Earth goods.
+- Not known: whether Earth sells refined_rare or zero_g_semiconductors at all
+  (`spot_trade` describes them as exports Earth buys; one rival is bidding
+  $120K/t and $200K/t for them in `leo_freeflyer` and nobody is selling, which
+  suggests not). A 0.01 t test buy of each would settle it for about $2,100,
+  or $0 if refused.
+- Routes: (a) if Earth sells the two inputs, launch the whole bill of
+  materials (12.8 t) and `commission_shipyard_build` at a rival's public
+  shipyard in `leo_return` (deepkang $3,500/t, Bluehats $5,500/t; the tracker's
+  `/sites` lists them); (b) launch our own `frame_orbital` + `shipyard_core` +
+  `processor` + `solar_array` + `radiator` (12.25 t, Earth-buildable) with raw
+  materials and make the inputs in orbit: about 23 t with materials for one
+  single-transmitter satellite, at the edge of what the rocket lifts, with
+  unknown process rates.
+
 ## Site autonomy and the launch plan — what is not verified
 - The spec publishes the `step_site` I/O contract and the bus temperature
   limits, not the hazard rules. The thresholds in `site_power_v1.py` (evade
@@ -231,17 +262,14 @@ diameter / ablator / chutes can only be set through
 lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
-1. Agree the launch gate (the team plan leaves the `leo_return` risk and
-   debris thresholds blank) and decide what happens to the spent upper stage.
-2. Optional, $750 each: `cme_storm` and `orbital_conjunction` on the autonomy
-   stand (`tools/hitl_autonomy.py`). A changed site program changes its
-   sha256, which the plan file pins.
-3. Start the ingestor, then run `plans/power_sat_1.json` through
-   `ground/daemon.py --live --allow <step>`, one step at a time, launching
-   only when home weather is `clear`. This is the first time real actions are
-   sent: watch the first receipt before allowing the next step.
-4. Confirm earnings for ~20 ticks before a second satellite, which needs a
-   second rocket (the booster is expended: see Known gaps).
+1. Team decision: which route to beamed power (see "The power satellite
+   cannot be built on Earth"), or a different first payload. The test buy
+   settles route (a).
+2. Rewrite the plan file for the chosen route. The ascent side needs no
+   change up to 22 t; anything heavier or on another azimuth wants a fresh
+   sweep in the twin.
+3. Still open from before: the launch gate thresholds, the spent upper stage
+   (scrap or vent), and the `cme_storm` / `orbital_conjunction` stand runs.
 Live differences from the protocol ICD, found by the ingestor: retention is
 32 ticks, not 16; `GET /v1/company/stream` has no `stream_epoch`; hello's
 `buffer_evicted_before_seq` is always set.

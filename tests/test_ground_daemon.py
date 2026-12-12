@@ -470,6 +470,27 @@ class PlanFileTests(Base):
         with self.assertRaises(ValueError):          # no deploy receipt id, no bind
             render_actions(plan["steps"][9], {"upload_site": {"created_id": "edge-1"}, "deploy": {"created_id": None}})
 
+    def test_why_the_server_refused_to_build_the_power_satellite_on_earth(self):
+        # Live receipt, tick 3290: "requires Vacuum Orbital Shipyard assembly ...
+        # required off-Earth BOM: 0.80t refined_rare, 0.90t zero_g_semiconductors".
+        # The catalog says the same: any module with a refined_rare, semiconductor,
+        # pgms or thorium input can only be fabricated in orbit.
+        import json
+        with open(os.path.join(gh.ROOT, "docs", "api", "catalog.json"), encoding="utf-8") as fh:
+            mods = {m["kind"]: m for m in json.load(fh)["modules"]}
+        off_earth = ("fab_rare_t", "fab_semiconductors_t", "fab_pgms_t", "fab_thorium_t")
+        plan = load_plan(os.path.join(gh.ROOT, "plans", "power_sat_1.json"))
+        self.assertIn("BLOCKED AT STEP 2", plan["notes"])
+        bp = plan["steps"][0]["actions"][0]
+        need = {k: sum(mods[m][k] for m in [bp["frame"]] + bp["modules"]) for k in off_earth}
+        self.assertAlmostEqual(need["fab_rare_t"], 0.80)
+        self.assertAlmostEqual(need["fab_semiconductors_t"], 0.90)
+        earth_buildable = sorted(k for k, m in mods.items() if not any(m[f] for f in off_earth))
+        for kind in ("solar_power_transmitter", "compute_cluster", "frame_shipyard"):
+            self.assertNotIn(kind, earth_buildable)
+        for kind in ("frame_orbital", "shipyard_core", "processor", "solar_array", "radiator", "power_beamer"):
+            self.assertIn(kind, earth_buildable)
+
     def test_a_pinned_source_that_changed_is_refused(self):
         step = {"id": "upload_site", "actions": [
             {"kind": "upload_site_autonomy", "name": "x", "source_file": "flight_sw/site_power_v1.py",
