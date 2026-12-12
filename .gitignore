@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Hackathon secrets & data
+.mcp.json
+.env
+*.db
+*.db-wal
+*.db-shm
+spacerace-docs/
