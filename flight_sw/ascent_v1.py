@@ -5,7 +5,13 @@
 
 def step(telem, mem):
     r = telem["r_m"]
-    mu = telem["body_mu_m3_s2"]
+    # The live VM (schema 18.3.0) has no body_mu_m3_s2: derive mu from local
+    # gravity, which is mu / r^2, and fall back to Earth's constant.
+    mu = telem.get("body_mu_m3_s2", 0.0)
+    if mu == None or mu <= 0.0:
+        mu = telem.get("local_g_ms2", 0.0) * r * r
+    if mu <= 0.0:
+        mu = 3.986004418e14
     rb = telem["body_radius_m"]
     vr = telem["v_radial_ms"]
     vt = telem["v_tangential_ms"]

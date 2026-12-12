@@ -93,6 +93,37 @@ def build_body(args, source):
     return body
 
 
+def required_telem_keys(source):
+    """Every key the script reads as telem["..."]: a missing one is a script_error."""
+    import ast
+    keys = set()
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "telem":
+            sl = n.slice
+            if isinstance(sl, ast.Index):
+                sl = sl.value
+            if isinstance(sl, ast.Constant) and isinstance(sl.value, str):
+                keys.add(sl.value)
+    return keys
+
+
+def missing_live_keys(url, token, source):
+    """Keys the script requires that the LIVE flight computer does not list.
+    One free GET /v1/schema. Returns (missing, version), or (None, reason) if
+    the list could not be read. The first paid run died on exactly this: the
+    ICD text listed a key the live server does not send."""
+    try:
+        status, schema = call(url, token, "/v1/schema", timeout=30.0)
+    except Exception as err:
+        return None, "transport error %s" % type(err).__name__
+    if status != 200 or not isinstance(schema, dict):
+        return None, "HTTP %s" % status
+    live = (schema.get("flight_computer_docs") or {}).get("telem_keys")
+    if not live:
+        return None, "no flight_computer_docs.telem_keys in the schema"
+    return sorted(required_telem_keys(source) - set(live)), schema.get("version")
+
+
 def show_whoami(url, token):
     status, who = call(url, token, WHOAMI_PATH, timeout=30.0)
     if status != 200 or not isinstance(who, dict):
@@ -176,6 +207,14 @@ def main():
         sys.exit("SPACERACE_API_URL must be https://")
     if args.confirm_sha != sha:
         sys.exit("--confirm-sha does not match this source (%s). Nothing sent." % sha)
+    missing, info = missing_live_keys(url, token, raw.decode("utf-8"))
+    if missing is None:
+        sys.exit("Could not read the live telemetry key list (%s). Nothing sent." % info)
+    if missing:
+        sys.exit("The live flight computer (schema %s) does not provide: %s. "
+                 "The run would fail at T+0 and still cost $%.0f. Nothing sent."
+                 % (info, ", ".join(missing), FEE_USD))
+    print("Live schema %s provides every telemetry key the script requires." % info)
 
     print("\nBefore:")
     before = show_whoami(url, token)

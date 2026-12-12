@@ -7,8 +7,9 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 ## State as of this commit
 - **Nothing has launched.** `asm_starter_lifter_1` is on the pad at
   `earth_baja` with 0 t of every propellant. No flight software uploaded.
-  No HITL test-stand money spent. Cash ~$3.991M: the drop is DSN fees from
-  telemetry pulls (see hard rule 7), not a launch or a test.
+  One HITL flight run spent ($2,000, script_error at T+0, see Known gaps).
+  Cash ~$3.977M at tick 2328: the rest of the drop is DSN fees from telemetry
+  pulls (see hard rule 7), not a launch.
 - Done: local physics twin + ascent controller. 330/330 seeded runs reach
   orbit locally: 110 each to `leo_return`, `leo_freeflyer` and `sso_polar` at
   their real azimuths (periapsis 200–217 km, apoapsis 230–232 km, e < 0.003,
@@ -18,9 +19,11 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
   apoapsis from above (< 4 x target_alt), so this passes for every Earth shell.
 - Done: reentry twin + capsule entry controller. 480/480 local landings at
   6–14 t (see README "Status"). Not yet checked against the server.
-- Not started: HTTP client/action wrappers, WebSocket ingestor + store,
-  control daemon. Economy is deliberately deferred — team decision is to get
-  to orbit first.
+- Done: ground segment (`ground/`, `nav/`, `plans/`). The ingestor has run
+  against the live stream (stores every packet, resumes from its cursor). The
+  control daemon has only run in dry-run: **no action has ever been POSTed**,
+  so action receipts and the send path are tested against a local fake only.
+- Economy is deliberately deferred — team decision is to get to orbit first.
 
 ## Secrets
 The team token (`sr-...`) is the company's only credential: whoever has it can
@@ -33,7 +36,12 @@ check `git ls-files | grep -x .env` prints nothing.
     python3 -I tools/lint_vm.py flight_sw/ascent_v1.py step   # VM grammar
     python3 -I sim/run_ascent.py                               # one flight
     python3 -I sim/dispersion.py                               # 110-run sweep
-    python3 -I -m unittest discover -s tests                   # 169 tests, ~17 s
+    python3 -I -m unittest discover -s tests                   # 416 tests, ~21 s
+    python3 -I ground/ingestor.py                              # stream -> runs/ground.db ($0)
+    python3 -I ground/ingestor.py --status                     # what the database holds
+    python3 -I ground/daemon.py --plan plans/first_orbit.json --explain
+    python3 -I ground/daemon.py --plan plans/first_orbit.json  # dry run, sends nothing
+    python3 -I nav/windows.py leo_freeflyer geo_ring --from-tick 2400 --ticks 600
     python3 -I tools/lint_vm.py flight_sw/reentry_v1.py step
     python3 -I sim/reentry_dispersion.py                       # 480-run reentry gate
     python3 -I sim/reentry_dispersion.py --envelope            # entry-angle table
@@ -51,6 +59,17 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   — reentry twin, capsule controller, and its gate. The twin's unverified
   assumptions A1–A6 are in the module docstring; each is a constructor
   argument so a HITL trace can correct it in one place.
+- `ground/` — `ingestor.py` (WebSocket stream -> SQLite, keyed by
+  `(stream_epoch, seq)`), `store.py`, `ws_client.py` (stdlib RFC 6455),
+  `api_client.py` (retry rules from the protocol; test stands are never
+  retried), `actions.py` (builders + local validation against
+  `docs/api/schema.json`), `daemon.py` (walks a plan file; reads only our
+  database; sends nothing without `--live --allow <step ids>`; a step is done
+  only when its `action_receipt`s arrive ok; any failure halts for a person).
+- `nav/` — Kepler propagation from catalog elements, Lambert, departure-window
+  finder (`windows.py`), launch azimuth / plane change, delta-v budget.
+- `plans/first_orbit.json` — buy propellant, refuel, upload, bind, launch to
+  `leo_return` at 133.63. Each step still needs the team's go-ahead.
 - `docs/docs_*.txt` — the five ICDs as text. `docs/api/` — live catalog,
   OpenAPI, schema. Read these instead of guessing an endpoint or field.
 
@@ -106,14 +125,24 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   blueprint table gives none). Margin is large, but replace it with the real
   figure when a receipt or HITL trace shows it.
 - Mass is advanced with step-start mdot, not inside the RK4 tableau.
-- The telem keys come from FLIGHT_VM_SPEC but have not been seen live yet.
-  The controller reads only: `r_m`, `body_mu_m3_s2`, `body_radius_m`,
+- **The live server is schema 18.3.0; the ICD text in `docs/` is 18.4.0 and
+  does not match it.** One HITL ascent run was fired (tick 2328, azimuth 90,
+  $2,000 charged) and died at T+0 with `KeyError: 'body_mu_m3_s2'`: the ICD
+  lists that key, the live flight computer does not send it. It returned no
+  trace, so the twin is still uncalibrated. The controller now takes mu from
+  `telem.get("body_mu_m3_s2")`, else `local_g_ms2 * r_m^2`, else Earth's
+  constant. `docs/api/live_flight_computer.json` is the live key list (65
+  keys); `tests/test_live_contract.py` flies the controller on those keys
+  only. Refresh that file from `GET /v1/schema` (free) before any paid run.
+  `tools/hitl_flight.py --fire` now does the same check and refuses to send
+  if a required key is missing live.
+- The controller requires (`telem[...]`): `r_m`, `body_radius_m`,
   `v_radial_ms`, `v_tangential_ms`, `alt_m`, `dyn_pressure_pa`,
   `max_q_limit_pa`, `stage_fuel_t`, `stage_idx`, `v_rel_tangential_ms`,
-  `v_air_ms`, `target_alt_m`, `fairing_attached`, `g_load`. If the first
-  HITL run returns `script_error`, a missing key here is the first suspect.
-  It also reads `max_thrust_kn` and `mass_t` with `telem.get(..., 0.0)`; if
-  either is absent or zero it steers on `g_load` and still reaches orbit.
+  `v_air_ms`, `target_alt_m`, `fairing_attached`, `g_load`. All 14 are in the
+  live list, but none has been seen in a real trace yet. It reads
+  `max_thrust_kn` and `mass_t` with `telem.get(..., 0.0)`; if either is
+  absent or zero it steers on `g_load` and still reaches orbit.
 - Stage separation is commanded at <= 0.4 t of stage-one fuel, which is often
   0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
   not possible until that threshold and a booster program are added.
@@ -128,18 +157,19 @@ diameter / ablator / chutes can only be set through
 lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
-1. One flight HITL run: `POST /v1/company/test-stand/flight` with
-   `blueprint_id: bp_starter_lifter_mk1`, `phase: ascent`,
-   `launch_azimuth_deg: 133.63`, `script: <ascent_v1.py source>`. Compare its
-   `flight_playback` trace against `sim/run_ascent.py` and calibrate the twin.
+1. A second flight HITL run (`python3 -I tools/hitl_flight.py --azimuth ...`;
+   the first failed at T+0, see Known gaps). Compare its trace against
+   `sim/run_ascent.py` and calibrate the twin.
 2. Buy propellant (`spot_trade`, node `earth`) and `refuel_assembly` with the
    load above.
 3. `upload_flight_software` (phase ascent) -> `bind_flight_software` to
    `asm_starter_lifter_1` -> `launch_transit` to `leo_return`, azimuth 133.63,
    only when home weather is `clear`.
-4. In parallel, by other people: WebSocket ingestor keyed by
-   `(stream_epoch, seq)` (the server keeps only 16 ticks), then the 1 s
-   control daemon.
+Steps 2 and 3 are what `plans/first_orbit.json` does; run them through
+`ground/daemon.py` with the ingestor running, one `--allow` step at a time.
+Live differences from the protocol ICD, found by the ingestor: retention is
+32 ticks, not 16; `GET /v1/company/stream` has no `stream_epoch`; hello's
+`buffer_evicted_before_seq` is always set.
 
 ## Scoring, from the opening briefing
 Blended: Claude Fable 5.2 as orchestrator, the Durable harness (wired into the

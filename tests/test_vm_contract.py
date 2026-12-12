@@ -28,12 +28,16 @@ VM_BUILTINS = {
 # The keys CLAUDE.md says the controller reads. A change here is a change to
 # the first suspect list for a script_error, so it should be deliberate.
 EXPECTED_TELEM_KEYS = {
-    "r_m", "body_mu_m3_s2", "body_radius_m", "v_radial_ms", "v_tangential_ms",
+    "r_m", "body_radius_m", "v_radial_ms", "v_tangential_ms",
     "alt_m", "dyn_pressure_pa", "max_q_limit_pa", "stage_fuel_t", "stage_idx",
     "v_rel_tangential_ms", "v_air_ms", "target_alt_m", "fairing_attached", "g_load"}
 
-# Read with telem.get(key, 0.0): the flight continues on g_load if they are absent.
-OPTIONAL_TELEM_KEYS = {"max_thrust_kn", "mass_t"}
+# Read with telem.get(key, 0.0): the flight continues if they are absent.
+# max_thrust_kn / mass_t fall back to g_load. body_mu_m3_s2 is in the 18.4.0
+# ICD but NOT on the live 18.3.0 server (the first HITL run died on it), so mu
+# falls back to local_g_ms2 * r^2 and then to Earth's constant. See
+# tests/test_live_contract.py.
+OPTIONAL_TELEM_KEYS = {"max_thrust_kn", "mass_t", "body_mu_m3_s2", "local_g_ms2"}
 
 ASCENT_COMMAND_KEYS = {"throttle", "active_engines", "pitch_deg", "stage_sep",
                        "fairing_jettison"}
