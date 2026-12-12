@@ -424,6 +424,35 @@ class TestBuilders(unittest.TestCase):
         with self.assertRaises(ValueError):
             actions.bind_flight_software(ASM, "ascent", None)
 
+    def test_power_satellite_builders(self):
+        self.check(actions.register_blueprint("sat", "frame_orbital", ["solar_power_transmitter", "radiator"]),
+                   {"kind": "register_blueprint", "name": "sat", "frame": "frame_orbital",
+                    "modules": ["solar_power_transmitter", "radiator"]})
+        self.check(actions.build_assembly("sat", "earth_baja", packed=True, label="sat-1"),
+                   {"kind": "build_assembly", "blueprint_id": "sat", "node_id": "earth_baja",
+                    "packed": True, "label": "sat-1"})
+        self.check(actions.deploy_kit("sat-1"), {"kind": "deploy_kit", "kit_id": "sat-1"})
+        self.check(actions.upload_site_autonomy("fdir", "def step_site(telem, mem):\n    return {}\n"),
+                   {"kind": "upload_site_autonomy", "name": "fdir",
+                    "source": "def step_site(telem, mem):\n    return {}\n"})
+        self.check(actions.bind_site_autonomy("asm-1", "edge-1"),
+                   {"kind": "bind_site_autonomy", "assembly_id": "asm-1", "program_id": "edge-1"})
+        self.check(actions.set_policy("asm-1", enabled=True, duty_cycle=1.0),
+                   {"kind": "set_policy", "assembly_id": "asm-1", "enabled": True, "duty_cycle": 1.0})
+        self.check(actions.launch_surface(ASM, "leo_return", 133.63, kits=["sat-1"],
+                                          cargo={"structural_parts": 1.0}),
+                   {"kind": "launch_transit", "assembly_id": ASM, "destination_node": "leo_return",
+                    "launch_azimuth_deg": 133.63, "kits": ["sat-1"],
+                    "cargo": {"structural_parts": 1.0}, "weather_override": False})
+        for bad in (lambda: actions.register_blueprint("sat", "frame_orbital", None),
+                    lambda: actions.build_assembly(None, "earth_baja"),
+                    lambda: actions.deploy_kit(None),
+                    lambda: actions.bind_site_autonomy("asm-1", None),
+                    lambda: actions.set_policy(None, enabled=True),
+                    lambda: actions.set_policy("asm-1", duty_cycle=2.0)):
+            with self.assertRaises((ValueError, TypeError)):
+                bad()
+
     def test_launch_surface(self):
         self.check(actions.launch_surface(ASM, "leo_return", 133.63),
                    {"kind": "launch_transit", "assembly_id": ASM,

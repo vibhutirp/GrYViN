@@ -5,25 +5,36 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
 30.97 N, elevation 45 m, launch azimuth corridor 80–200 deg).
 
 ## State as of this commit
-- **Nothing has launched.** `asm_starter_lifter_1` is on the pad at
-  `earth_baja` with 0 t of every propellant. No flight software uploaded.
-  One HITL flight run spent ($2,000, script_error at T+0, see Known gaps).
-  Cash ~$3.977M at tick 2328: the rest of the drop is DSN fees from telemetry
-  pulls (see hard rule 7), not a launch.
-- Done: local physics twin + ascent controller. 330/330 seeded runs reach
-  orbit locally: 110 each to `leo_return`, `leo_freeflyer` and `sso_polar` at
-  their real azimuths (periapsis 200–217 km, apoapsis 230–232 km, e < 0.003,
-  max Q 32 kPa, max 5.35 g, 27–32 t propellant left, SECO at ~500–525 s).
+- **Nothing has launched and no action has ever been POSTed.**
+  `asm_starter_lifter_1` is on the pad at `earth_baja` with 0 t of every
+  propellant. Cash $3,971,908 at tick 3091. Stand spend so far: three flight
+  runs ($6,000: one died at T+0, two reached orbit) and one autonomy run ($750).
+- **The ascent controller is qualified on the live stand**, sha256
+  `c6b14f74...`: empty at azimuth 90 (194 x 230 km, T+517.5 s, 28.2 t left)
+  and 13 t at azimuth 133.63 (189 x 230 km, T+568.0 s, 15.2 t left). Both
+  traces are in `tests/fixtures/`.
+- **The twin is calibrated.** Two masses in `physics/vehicle.py` were measured
+  from the first trace (fairing 1.6154 t; 4.2120 t of fixed upper-stack mass
+  the blueprint formula does not include). The twin then predicted the second
+  run exactly (cutoff step and propellant left) before it was fired.
+  `tests/test_calibration.py` holds it to both traces.
 - The controller inserts into the same compact ~200 x 230 km parking orbit
   whatever the target shell is. The spec's insertion test only bounds
   apoapsis from above (< 4 x target_alt), so this passes for every Earth shell.
+  The live server ends the ascent itself 2 s after the orbit is valid.
+- **Team business plan (v2): beamed-power satellites in `leo_return`.** Launch
+  1 is `plans/power_sat_1.json`: a packed kit (frame_orbital + 2
+  solar_power_transmitter + radiator, 11.6 t, ~$159K at Baja) plus 1 t of
+  spare structural_parts. Dry-run only so far.
+- The satellite's site program `flight_sw/site_power_v1.py` (sha256
+  `fabc983c...`) survived the stand's `kessler_debris` scenario: 72 ticks,
+  health 1.0, full duty, 14 conjunctions avoided, no VM fault. `cme_storm`
+  and `orbital_conjunction` have not been run.
 - Done: reentry twin + capsule entry controller. 480/480 local landings at
   6–14 t (see README "Status"). Not yet checked against the server.
 - Done: ground segment (`ground/`, `nav/`, `plans/`). The ingestor has run
-  against the live stream (stores every packet, resumes from its cursor). The
-  control daemon has only run in dry-run: **no action has ever been POSTed**,
-  so action receipts and the send path are tested against a local fake only.
-- Economy is deliberately deferred — team decision is to get to orbit first.
+  against the live stream. The daemon's send path and receipts are tested
+  against a local fake only.
 
 ## Secrets
 The team token (`sr-...`) is the company's only credential: whoever has it can
@@ -36,11 +47,16 @@ check `git ls-files | grep -x .env` prints nothing.
     python3 -I tools/lint_vm.py flight_sw/ascent_v1.py step   # VM grammar
     python3 -I sim/run_ascent.py                               # one flight
     python3 -I sim/dispersion.py                               # 110-run sweep
-    python3 -I -m unittest discover -s tests                   # 416 tests, ~21 s
+    python3 -I -m unittest discover -s tests                   # 452 tests, ~24 s
     python3 -I ground/ingestor.py                              # stream -> runs/ground.db ($0)
     python3 -I ground/ingestor.py --status                     # what the database holds
     python3 -I ground/daemon.py --plan plans/first_orbit.json --explain
     python3 -I ground/daemon.py --plan plans/first_orbit.json  # dry run, sends nothing
+    python3 -I ground/daemon.py --plan plans/power_sat_1.json --explain   # launch 1
+    python3 -I tools/lint_vm.py flight_sw/site_power_v1.py step_site
+    python3 -I tools/hitl_flight.py --azimuth 133.63 --payload-t 13     # dry print
+    python3 -I tools/hitl_autonomy.py --scenario cme_storm               # dry print
+    python3 -u tracker/watch.py --serve 8787                    # rival/market tracker, public feeds
     python3 -I nav/windows.py leo_freeflyer geo_ring --from-tick 2400 --ticks 600
     python3 -I tools/lint_vm.py flight_sw/reentry_v1.py step
     python3 -I sim/reentry_dispersion.py                       # 480-run reentry gate
@@ -69,7 +85,22 @@ a 400 km target; the tests fly all three shells at their real azimuths.
 - `nav/` — Kepler propagation from catalog elements, Lambert, departure-window
   finder (`windows.py`), launch azimuth / plane change, delta-v budget.
 - `plans/first_orbit.json` — buy propellant, refuel, upload, bind, launch to
-  `leo_return` at 133.63. Each step still needs the team's go-ahead.
+  `leo_return` at 133.63 with nothing on board. Superseded by
+  `plans/power_sat_1.json` (the team plan says no empty launches): register
+  the satellite blueprint, build it as a packed kit, fuel, upload and bind
+  both programs (pinned by sha256 to what the stands qualified), launch with
+  the kit and spares, then deploy, bind the site program and switch on. Each
+  step still needs the team's go-ahead.
+- `flight_sw/site_power_v1.py` — the satellite's onboard `step_site`.
+  `tests/test_site_power.py` covers its decisions and contract; there is no
+  local twin of site physics.
+- `tools/hitl_autonomy.py` — the $750 autonomy stand, same safeguards as
+  `tools/hitl_flight.py` (dry print, `--fire --confirm-sha`, one POST).
+- `tests/fixtures/` — the two real ascent traces. `tests/test_calibration.py`
+  — the twin against them.
+- `tracker/` (teammate's) — polls the public feeds, serves a read-only API on
+  port 8787 (`/brief`, `/node?id=leo_return`, `/quote?sector=beamed_energy&add=4.5`).
+  Checked against the server at tick 2911: clock, prices and our row agree.
 - `docs/docs_*.txt` — the five ICDs as text. `docs/api/` — live catalog,
   OpenAPI, schema. Read these instead of guessing an endpoint or field.
 
@@ -111,25 +142,34 @@ a 400 km target; the tests fly all three shells at their real azimuths.
 - Rotational assist is `465.1 * cos(lat) * sin(az)`: 399 m/s due east, 289 m/s
   at 133.63, -62 m/s (retrograde) at 188.87. `AscentSim` and `fly()` take the
   azimuth; it defaults to 90.
-- Payload the twin carries to orbit with this controller: 25 t to
-  `leo_return` / `leo_freeflyer`, 20 t to `sso_polar` (30 t and 25 t are the
-  edge, with under 5 t of propellant left).
+- Payload the calibrated twin carries to orbit with more than 5 t of
+  propellant left: 22 t to `leo_return` / `leo_freeflyer`, 18 t to
+  `sso_polar`. (25 / 25 / 20 t before calibration.) 13 t to `leo_return`:
+  110/110 seeded runs, winds 0–40 m/s, at least 14.9 t left.
+- Upper-stage delta-v left in LEO (azimuth 133.63): 4.85 km/s empty, 3.77 with
+  4 t, 2.90 with 8 t, 2.02 with 13 t. GEO needs ~4.2–4.8, so the starter upper
+  stage cannot carry a power satellite there (README has the table).
+- Power satellite: heat 139 kW generated against 258 kW rejected with one
+  radiator; 840 kW generated against 29.5 kW drawn; 3 of 8 frame slots used.
+- Beamed-energy market at tick 3139: $360/MWh, supply 66 of capacity 129 (it
+  was ~$474 and nearly empty when the business plan was written). The
+  tracker's quote for 4.5 MWh/tick is ~$1,590/tick. `leo_return` risk ~40%.
 - Vehicle `bp_starter_lifter_mk1`: S1 methalox 410 t (319.8 LOX + 90.2 LCH4),
   9 x 890 kN, eps 16, reusable. S2 hydrolox 110 t (94.27 LOX + 15.73 LH2),
   2 x 580 kN, eps 78. Fairing 4.8 x 12.5 m, max_q 54,000 Pa.
 - Exact refuel load: LOX 414.1 t, LCH4 90.2 t, LH2 15.8 t. RP-1 does not fuel
   this rocket.
 
-## Known gaps in the twin — check against the first real trace
-- `FAIRING_MASS_T = 2.0` in `physics/vehicle.py` is an assumption (the
-  blueprint table gives none). Margin is large, but replace it with the real
-  figure when a receipt or HITL trace shows it.
+## Known gaps in the twin
+- The two measured masses come from one stand trace and are confirmed by a
+  second. We do not know what the 4.2 t is, and nothing proves a real launch
+  (as opposed to the stand) carries the same.
 - Mass is advanced with step-start mdot, not inside the RK4 tableau.
 - **The live server is schema 18.3.0; the ICD text in `docs/` is 18.4.0 and
-  does not match it.** One HITL ascent run was fired (tick 2328, azimuth 90,
-  $2,000 charged) and died at T+0 with `KeyError: 'body_mu_m3_s2'`: the ICD
-  lists that key, the live flight computer does not send it. It returned no
-  trace, so the twin is still uncalibrated. The controller now takes mu from
+  does not match it.** The first HITL ascent run (tick 2328, azimuth 90,
+  $2,000 charged) died at T+0 with `KeyError: 'body_mu_m3_s2'`: the ICD
+  lists that key, the live flight computer does not send it. The controller
+  now takes mu from
   `telem.get("body_mu_m3_s2")`, else `local_g_ms2 * r_m^2`, else Earth's
   constant. `docs/api/live_flight_computer.json` is the live key list (65
   keys); `tests/test_live_contract.py` flies the controller on those keys
@@ -142,17 +182,39 @@ a 400 km target; the tests fly all three shells at their real azimuths.
   `v_rel_tangential_ms`, `v_air_ms`, `g_load`, `fairing_attached`,
   `target_alt_m`, `max_thrust_kn`, `mass_t`, `local_g_ms2`) is read with
   `telem.get` and derived or defaulted if absent; the twin reaches orbit on
-  the five alone. All are in the live key list, but only `r_m` has been
-  proven present in a real run.
+  the five alone. Two full stand flights have now run on the live VM.
 - `docs/live_skill_v18.3.md` is the spec the live server serves. Its flight
   physics constants match the twin. It differs from the 18.4 ICDs in three
   ways that matter: no `body_mu_m3_s2`; pre-solved `apoapsis_m` /
   `periapsis_m` are sent; and the server **auto-SECOs** after 4 consecutive
-  steps (2 s) inside the insertion box even while thrusting, so a real ascent
-  will report roughly 190 x 230 km rather than our own 200+ km cutoff.
+  steps (2 s) inside the insertion box even while thrusting. Both stand runs
+  ended that way (189–194 x 230 km), before our own 200 km cutoff.
 - Stage separation is commanded at <= 0.4 t of stage-one fuel, which is often
   0.0 t by the time it happens. Booster recovery needs > 0.1 t left, so it is
   not possible until that threshold and a booster program are added.
+
+## Site autonomy and the launch plan — what is not verified
+- The spec publishes the `step_site` I/O contract and the bus temperature
+  limits, not the hazard rules. The thresholds in `site_power_v1.py` (evade
+  above 1.2% risk, repair below 92% health, shed load from 345 K) are ours.
+  The debris scenario showed evading costs no duty; nothing shows what a flare
+  does or whether dropping the load is the right answer to one.
+- The stand flies a generic assembly, not our satellite. Its trace showed
+  cryogenic tanks venting (`cryo_ullage`), which the satellite does not have
+  but **the spent upper stage does**: it stays at `leo_return` as a live
+  assembly with ~15 t of LOX/LH2. The spec warns a mishandled one overheats
+  into a wreck and raises debris. The plan file does nothing about it yet:
+  either `scrap_assembly` it or bind a program that vents.
+- Not checked against the server: that `deploy_kit`'s receipt carries the new
+  assembly id (`--skip deploy=<id>` supplies it by hand if not); where spare
+  parts must sit for a $0 repair; whether power sales settle without
+  `power_beam_target_node`; whether commands to `leo_return` are queued for a
+  ground-station pass.
+- `leo_return` is lit about 60% of the time: over ticks 3185–3215 the public
+  node feed's `solar_flux` ran in blocks of ~4 samples at 0.94–1.02 then ~4 at
+  0, mean 0.61. So expect roughly 2.7 MWh/tick per two-transmitter satellite,
+  not the 4.5 that assumes constant sun: about $960/tick at $355/MWh, and
+  about 260 ticks to pay back the kit and the propellant.
 
 ## Returning from orbit (why the reentry twin exists)
 Zero-g goods (ZBLAN, biopharma, zero-g semiconductors) only settle on Earth
@@ -164,16 +226,17 @@ diameter / ablator / chutes can only be set through
 lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
-1. A second flight HITL run (`python3 -I tools/hitl_flight.py --azimuth ...`;
-   the first failed at T+0, see Known gaps). Compare its trace against
-   `sim/run_ascent.py` and calibrate the twin.
-2. Buy propellant (`spot_trade`, node `earth`) and `refuel_assembly` with the
-   load above.
-3. `upload_flight_software` (phase ascent) -> `bind_flight_software` to
-   `asm_starter_lifter_1` -> `launch_transit` to `leo_return`, azimuth 133.63,
-   only when home weather is `clear`.
-Steps 2 and 3 are what `plans/first_orbit.json` does; run them through
-`ground/daemon.py` with the ingestor running, one `--allow` step at a time.
+1. Agree the launch gate (the team plan leaves the `leo_return` risk and
+   debris thresholds blank) and decide what happens to the spent upper stage.
+2. Optional, $750 each: `cme_storm` and `orbital_conjunction` on the autonomy
+   stand (`tools/hitl_autonomy.py`). A changed site program changes its
+   sha256, which the plan file pins.
+3. Start the ingestor, then run `plans/power_sat_1.json` through
+   `ground/daemon.py --live --allow <step>`, one step at a time, launching
+   only when home weather is `clear`. This is the first time real actions are
+   sent: watch the first receipt before allowing the next step.
+4. Confirm earnings for ~20 ticks before a second satellite, which needs a
+   second rocket (the booster is expended: see Known gaps).
 Live differences from the protocol ICD, found by the ingestor: retention is
 32 ticks, not 16; `GET /v1/company/stream` has no `stream_epoch`; hello's
 `buffer_evicted_before_seq` is always set.

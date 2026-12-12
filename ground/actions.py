@@ -403,6 +403,43 @@ def launch_transfer(assembly_id, destination_node, tof_hours, transfer_mode=None
                   transfer_mode=transfer_mode, cargo=cargo, kits=kits)
 
 
+def register_blueprint(name, frame, modules):
+    """A station / satellite design: one frame_* plus its modules. The name can
+    be used as blueprint_id afterwards."""
+    return _build("register_blueprint", name=name, frame=frame, modules=list(modules))
+
+
+def build_assembly(blueprint_id, node_id, packed=None, label=None, insured=None,
+                   use_local_fabrication=None):
+    """packed=True builds a stowed PayloadKit instead of a live assembly; its
+    label can be used as kit_id in launch_transit kits and deploy_kit."""
+    return _build("build_assembly", blueprint_id=blueprint_id, node_id=node_id,
+                  packed=packed, label=label, insured=insured,
+                  use_local_fabrication=use_local_fabrication)
+
+
+def deploy_kit(kit_id, label=None):
+    return _build("deploy_kit", kit_id=kit_id, label=label)
+
+
+def upload_site_autonomy(name, source):
+    """source defines step_site(telem, mem). Lint it first (entry step_site)."""
+    return _build("upload_site_autonomy", name=name, source=source)
+
+
+def bind_site_autonomy(assembly_id, program_id):
+    return _build("bind_site_autonomy", assembly_id=assembly_id, program_id=program_id)
+
+
+def set_policy(assembly_id, enabled=None, duty_cycle=None, power_beam_target_node=None,
+               priority=None, recipe=None, extract_target=None,
+               power_beam_target_company=None):
+    return _build("set_policy", assembly_id=assembly_id, enabled=enabled,
+                  duty_cycle=duty_cycle, power_beam_target_node=power_beam_target_node,
+                  power_beam_target_company=power_beam_target_company,
+                  priority=priority, recipe=recipe, extract_target=extract_target)
+
+
 def draw_credit(amount):
     return _build("draw_credit", amount=amount)
 

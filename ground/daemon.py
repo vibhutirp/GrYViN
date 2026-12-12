@@ -494,7 +494,8 @@ def main(argv=None):
     ap.add_argument("--allow", default="", help="comma-separated step ids that may be sent")
     ap.add_argument("--seconds", type=float, default=None)
     ap.add_argument("--resume", action="store_true", help="clear a halt and carry on")
-    ap.add_argument("--skip", default=None, metavar="STEP", help="mark STEP done by hand")
+    ap.add_argument("--skip", default=None, metavar="STEP[=ID]",
+                    help="mark STEP done by hand; =ID supplies the id it created (for later {STEP.created_id})")
     ap.add_argument("--retry", default=None, metavar="STEP", help="resend STEP under a NEW key (can double-execute)")
     ap.add_argument("--reset-plan", action="store_true", help="forget this plan's progress")
     args = ap.parse_args(argv)
@@ -516,7 +517,8 @@ def main(argv=None):
     if args.reset_plan:
         runner.reset()
     if args.skip:
-        runner.skip(args.skip)
+        sid, _, made = args.skip.partition("=")
+        runner.skip(sid, made or None)
     if args.retry:
         runner.retry(args.retry)
     if args.resume:

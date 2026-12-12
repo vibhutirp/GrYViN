@@ -417,6 +417,74 @@ class PlanFileTests(Base):
         guards = [g["guard"] for g in plan["steps"][-1]["guards"]]
         self.assertIn("weather_clear", guards)
 
+    def test_power_satellite_plan_builds_and_matches_what_the_stand_flew(self):
+        import hashlib
+        import json
+        plan = load_plan(os.path.join(gh.ROOT, "plans", "power_sat_1.json"))
+        ids = [s["id"] for s in plan["steps"]]
+        self.assertEqual(ids, ["register_blueprint", "build_kit", "buy_propellant", "refuel", "upload",
+                               "bind", "upload_site", "launch", "deploy", "bind_site", "switch_on"])
+        done = {"upload": {"created_id": "gnc-1"}, "upload_site": {"created_id": "edge-1"},
+                "deploy": {"created_id": "asm-sat-1"}}
+        built = {s["id"]: render_actions(s, done) for s in plan["steps"]}
+
+        # The satellite: mass from the catalog, and heat it can shed.
+        with open(os.path.join(gh.ROOT, "docs", "api", "catalog.json"), encoding="utf-8") as fh:
+            mods = {m["kind"]: m for m in json.load(fh)["modules"]}
+        bp = built["register_blueprint"][0]
+        parts = [bp["frame"]] + bp["modules"]
+        self.assertEqual(sorted(bp["modules"]), ["radiator", "solar_power_transmitter", "solar_power_transmitter"])
+        self.assertLessEqual(len(bp["modules"]), mods[bp["frame"]]["slot_capacity"])
+        kit_t = sum(mods[k]["mass_t"] for k in parts)
+        self.assertAlmostEqual(kit_t, 11.6, places=6)
+        self.assertGreater(sum(mods[k]["heat_reject_kw"] for k in parts),
+                           sum(mods[k]["heat_gen_kw"] for k in parts))
+        self.assertGreater(sum(mods[k]["power_gen_kw"] for k in parts),
+                           sum(mods[k]["power_draw_kw"] for k in parts))
+
+        # What rides the rocket must be no more than the 13 t the stand flew at this azimuth.
+        launch = built["launch"][0]
+        self.assertEqual((launch["destination_node"], launch["launch_azimuth_deg"]), ("leo_return", 133.63))
+        self.assertEqual(launch["kits"], [built["build_kit"][0]["label"]])
+        self.assertTrue(built["build_kit"][0]["packed"])
+        self.assertLessEqual(kit_t + sum(launch["cargo"].values()), 13.0)
+        bought = {a["commodity"]: a["delta_tonnes"] for a in built["buy_propellant"]}
+        self.assertEqual(bought, {"lox": 414.1, "lch4": 90.2, "lh2": 15.8, "structural_parts": 1.0})
+        self.assertEqual(launch["cargo"], {"structural_parts": bought["structural_parts"]})
+        self.assertNotIn("weather_override", launch)
+
+        # The two programs are pinned to the exact sources the stands qualified.
+        for sid, rel, fixture_sha in (("upload", "ascent_v1.py", "c6b14f74"), ("upload_site", "site_power_v1.py", "fabc983c")):
+            with open(os.path.join(gh.ROOT, "flight_sw", rel), "rb") as fh:
+                raw = fh.read()
+            self.assertEqual(built[sid][0]["source"], raw.decode("utf-8"))
+            self.assertTrue(hashlib.sha256(raw).hexdigest().startswith(fixture_sha), rel)
+            self.assertTrue(built[sid][0]["name"].endswith(fixture_sha))
+
+        # After arrival: deploy the same kit, bind the site program to it, switch it on.
+        self.assertEqual(built["deploy"][0]["kit_id"], built["build_kit"][0]["label"])
+        self.assertEqual(built["bind_site"][0], {"kind": "bind_site_autonomy", "assembly_id": "asm-sat-1",
+                                                 "program_id": "edge-1"})
+        self.assertEqual(built["switch_on"][0], {"kind": "set_policy", "assembly_id": "asm-sat-1",
+                                                 "enabled": True, "duty_cycle": 1.0})
+        with self.assertRaises(ValueError):          # no deploy receipt id, no bind
+            render_actions(plan["steps"][9], {"upload_site": {"created_id": "edge-1"}, "deploy": {"created_id": None}})
+
+    def test_a_pinned_source_that_changed_is_refused(self):
+        step = {"id": "upload_site", "actions": [
+            {"kind": "upload_site_autonomy", "name": "x", "source_file": "flight_sw/site_power_v1.py",
+             "lint_entry": "step_site", "source_sha256": "0" * 64}]}
+        with self.assertRaises(ValueError):
+            render_actions(step, {})
+
+    def test_skip_can_supply_the_id_a_step_created(self):
+        plan = load_plan(os.path.join(gh.ROOT, "plans", "power_sat_1.json"))
+        r = self.runner(plan)
+        r.skip("register_blueprint")
+        self.assertEqual(r.state["index"], 1)
+        r.skip("deploy", "asm-sat-9")
+        self.assertEqual(r.step_state("deploy")["created_id"], "asm-sat-9")
+
     def test_explain_runs_on_an_empty_database_and_sends_nothing(self):
         lines = []
         self.assertTrue(daemon.explain(load_plan(self.PLAN), self.store, out=lines.append))

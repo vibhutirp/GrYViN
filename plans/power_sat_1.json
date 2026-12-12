@@ -1,0 +1,97 @@
+{
+  "plan_id": "power-sat-1-leo-return-v1",
+  "notes": "Launch 1 of the team's business plan: one beamed-power satellite (frame_orbital + 2 solar_power_transmitter + 1 radiator, 11.6 t) as a packed kit, plus 1 t of spare structural_parts, to leo_return at azimuth 133.63. 12.6 t on board; the stand flew 13 t on this azimuth with 15.2 t of propellant left. Each step needs the team's go-ahead: the daemon sends a step only when it is named in --allow. Not verified against the server: that deploy_kit's receipt carries the new assembly id as created_id (if it does not, the daemon halts at bind_site and a person supplies it with --skip deploy=<assembly id>), and where the spare parts must sit for a $0 repair.",
+  "steps": [
+    {
+      "id": "register_blueprint",
+      "actions": [
+        {"kind": "register_blueprint", "name": "gryvin_powersat_v1", "frame": "frame_orbital",
+         "modules": ["solar_power_transmitter", "solar_power_transmitter", "radiator"]}
+      ]
+    },
+    {
+      "id": "build_kit",
+      "guards": [{"guard": "cash_at_least", "usd": 600000}],
+      "actions": [
+        {"kind": "build_assembly", "blueprint_id": "gryvin_powersat_v1", "node_id": "earth_baja",
+         "packed": true, "label": "gryvin-powersat-1"}
+      ]
+    },
+    {
+      "id": "buy_propellant",
+      "guards": [{"guard": "cash_at_least", "usd": 300000}],
+      "actions": [
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "lox", "delta_tonnes": 414.1},
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "lch4", "delta_tonnes": 90.2},
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "lh2", "delta_tonnes": 15.8},
+        {"kind": "spot_trade", "node_id": "earth", "commodity": "structural_parts", "delta_tonnes": 1.0}
+      ]
+    },
+    {
+      "id": "refuel",
+      "guards": [{"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "earth_baja"}],
+      "actions": [
+        {"kind": "refuel_assembly", "assembly_id": "asm_starter_lifter_1",
+         "lox_tonnes": 414.1, "lch4_tonnes": 90.2, "lh2_tonnes": 15.8}
+      ]
+    },
+    {
+      "id": "upload",
+      "actions": [
+        {"kind": "upload_flight_software", "name": "ascent_v1_{sha8}", "phase": "ascent",
+         "source_file": "flight_sw/ascent_v1.py", "lint_entry": "step",
+         "source_sha256": "c6b14f744c9dd972f66c2413cebf49e52b01e8959055f1ecfdca7ae919349c1d"}
+      ]
+    },
+    {
+      "id": "bind",
+      "actions": [
+        {"kind": "bind_flight_software", "assembly_id": "asm_starter_lifter_1", "phase": "ascent",
+         "program_id": "{upload.created_id}"}
+      ]
+    },
+    {
+      "id": "upload_site",
+      "actions": [
+        {"kind": "upload_site_autonomy", "name": "site_power_v1_{sha8}",
+         "source_file": "flight_sw/site_power_v1.py", "lint_entry": "step_site",
+         "source_sha256": "fabc983c05e0e823cbfc548c2ac6882cd83dd83f6d6e1bb5ff9e95d839057c34"}
+      ]
+    },
+    {
+      "id": "launch",
+      "guards": [
+        {"guard": "weather_clear"},
+        {"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "earth_baja"},
+        {"guard": "assembly_fuel_at_least", "assembly_id": "asm_starter_lifter_1", "t": 519.0}
+      ],
+      "actions": [
+        {"kind": "launch_transit", "assembly_id": "asm_starter_lifter_1",
+         "destination_node": "leo_return", "launch_azimuth_deg": 133.63,
+         "kits": ["gryvin-powersat-1"], "cargo": {"structural_parts": 1.0}}
+      ],
+      "receipt_match": ["asm_starter_lifter_1"],
+      "await_flight": {"assembly_id": "asm_starter_lifter_1", "timeout_ticks": 14}
+    },
+    {
+      "id": "deploy",
+      "guards": [{"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "leo_return"}],
+      "actions": [
+        {"kind": "deploy_kit", "kit_id": "gryvin-powersat-1"}
+      ]
+    },
+    {
+      "id": "bind_site",
+      "actions": [
+        {"kind": "bind_site_autonomy", "assembly_id": "{deploy.created_id}",
+         "program_id": "{upload_site.created_id}"}
+      ]
+    },
+    {
+      "id": "switch_on",
+      "actions": [
+        {"kind": "set_policy", "assembly_id": "{deploy.created_id}", "enabled": true, "duty_cycle": 1.0}
+      ]
+    }
+  ]
+}
