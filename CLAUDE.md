@@ -10,11 +10,16 @@ Company `co-36971` "GrYViN", home spaceport `earth_baja` (Punta Colonet,
   are at `earth_baja`: blueprint `gryvin_powersat_s1` = `bp-40143`,
   frame_orbital + 1 solar_power_transmitter + 1 radiator, 7.8 t and $98,790
   each. An earlier two-transmitter blueprint (`bp-39610`) was refused as
-  orbit-only; see "What builds on Earth" below. `asm_starter_lifter_1` is on
-  the pad with 0 t of every propellant. Cash $3,774,328 at tick 3613. The
-  stream is on epoch 9.
-- Next is `plans/power_sat_launch.json`, step 1 (`buy_propellant`, ~$90K).
-  Nothing in it has been sent.
+  orbit-only; see "What builds on Earth" below.
+- **The rocket is fuelled and programmed.** `asm_starter_lifter_1` holds
+  519.99 t of 520.0 at `earth_baja`, with `ascent_v1_c6b14f74`
+  (`gnc-40670`) bound for ascent. The site program is uploaded as
+  `site_power_v1_fabc983c` (`edge-40673`). 1 t of structural_parts and a
+  little spare LOX/LH2 are in inventory at `earth_baja`. Cash $3,651,863 at
+  tick 3777. The stream is on epoch 9.
+- Next is `plans/power_sat_launch.json`, step 6 (`launch`). Steps 1-5 are
+  done live; the launch has NOT been sent and needs the team's go-ahead and
+  a look at `leo_return` risk (it swung between ~40% and 100% in 300 ticks).
 - **The ascent controller is qualified on the live stand**, sha256
   `c6b14f74...`: empty at azimuth 90 (194 x 230 km, T+517.5 s, 28.2 t left)
   and 13 t at azimuth 133.63 (189 x 230 km, T+568.0 s, 15.2 t left). Both
@@ -169,8 +174,12 @@ a 400 km target; the tests fly all three shells at their real azimuths.
 - Vehicle `bp_starter_lifter_mk1`: S1 methalox 410 t (319.8 LOX + 90.2 LCH4),
   9 x 890 kN, eps 16, reusable. S2 hydrolox 110 t (94.27 LOX + 15.73 LH2),
   2 x 580 kN, eps 78. Fairing 4.8 x 12.5 m, max_q 54,000 Pa.
-- Exact refuel load: LOX 414.1 t, LCH4 90.2 t, LH2 15.8 t. RP-1 does not fuel
-  this rocket.
+- Tanks hold exactly 520.0 t (LOX 414.07, LCH4 90.2, LH2 15.73) and the
+  server refuses a load that goes over: 414.1 / 90.2 / 15.8 was refused,
+  "onboard propellant 520.10t exceeds active tank capacity (520.0t)". The
+  plans load 414.06 / 90.2 / 15.73. RP-1 does not fuel this rocket.
+- A full propellant load cost $119,056 at Baja (LOX $190/t, LCH4 $340/t,
+  LH2 $606/t), not the ~$90K estimated earlier.
 
 ## Known gaps in the twin
 - The two measured masses come from one stand trace and are confirmed by a
@@ -261,10 +270,11 @@ diameter / ablator / chutes can only be set through
 lists only `aerobrake_shielding: 1.0`.
 
 ## Next steps, in order (each needs the team's go-ahead)
-1. Run `plans/power_sat_launch.json` through `ground/daemon.py --live
-   --allow <step>` with the ingestor running, one step at a time. Home
-   weather flips between clear, caution and scrub within tens of ticks; the
-   launch step waits for `clear`.
+1. Launch: `ground/daemon.py --plan plans/power_sat_launch.json --live
+   --allow launch` with the ingestor running, then `deploy_a`, `deploy_b`,
+   `bind_site`, `switch_on`, one at a time. Home weather flips between
+   clear, caution and scrub within tens of ticks; the launch step waits for
+   `clear`.
 2. After both satellites are earning, deal with the spent upper stage.
 3. Still open: the launch gate thresholds, the spent upper stage (scrap or
    vent), and the `cme_storm` / `orbital_conjunction` stand runs.

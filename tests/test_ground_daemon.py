@@ -407,7 +407,7 @@ class PlanFileTests(Base):
         bought = {a["commodity"]: a["delta_tonnes"] for a in built["buy_propellant"]}
         self.assertEqual(bought, {"lox": 414.1, "lch4": 90.2, "lh2": 15.8})
         fuel = built["refuel"][0]
-        self.assertEqual((fuel["lox_tonnes"], fuel["lch4_tonnes"], fuel["lh2_tonnes"]), (414.1, 90.2, 15.8))
+        self.assertEqual((fuel["lox_tonnes"], fuel["lch4_tonnes"], fuel["lh2_tonnes"]), (414.06, 90.2, 15.73))
         self.assertNotIn("rp1_tonnes", fuel)
         with open(os.path.join(gh.ROOT, "flight_sw", "ascent_v1.py"), encoding="utf-8") as fh:
             self.assertEqual(built["upload"][0]["source"], fh.read())
@@ -470,6 +470,17 @@ class PlanFileTests(Base):
         bought = {a["commodity"]: a["delta_tonnes"] for a in built["buy_propellant"]}
         self.assertEqual(bought, {"lox": 414.1, "lch4": 90.2, "lh2": 15.8, "structural_parts": 1.0})
         self.assertEqual(launch["cargo"], {"structural_parts": bought["structural_parts"]})
+        # Live receipt, tick 3688: loading all 520.1 t bought was refused,
+        # "onboard propellant 520.10t exceeds active tank capacity (520.0t)".
+        # So the load is what the tanks hold, a hair under, and never more
+        # than was bought.
+        fuel = built["refuel"][0]
+        load = fuel["lox_tonnes"] + fuel["lch4_tonnes"] + fuel["lh2_tonnes"]
+        self.assertLess(load, 520.0)
+        self.assertGreaterEqual(load, 519.9)
+        for tank, good in (("lox_tonnes", "lox"), ("lch4_tonnes", "lch4"), ("lh2_tonnes", "lh2")):
+            self.assertLessEqual(fuel[tank], bought[good])
+        self.assertLessEqual(plan["steps"][5]["guards"][2]["t"], load)
         self.assertNotIn("weather_override", launch)
         self.assertIn("weather_clear", [g["guard"] for g in plan["steps"][5]["guards"]])
 

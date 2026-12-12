@@ -16,7 +16,7 @@
       "guards": [{"guard": "assembly_at", "assembly_id": "asm_starter_lifter_1", "node_id": "earth_baja"}],
       "actions": [
         {"kind": "refuel_assembly", "assembly_id": "asm_starter_lifter_1",
-         "lox_tonnes": 414.1, "lch4_tonnes": 90.2, "lh2_tonnes": 15.8}
+         "lox_tonnes": 414.06, "lch4_tonnes": 90.2, "lh2_tonnes": 15.73}
       ]
     },
     {

@@ -90,6 +90,10 @@ class Blueprint(unittest.TestCase):
         self.assertLess(414.1 - (lox1 + lox2), 0.05)
         self.assertGreaterEqual(90.2 + 1e-9, lch4)
         self.assertGreaterEqual(15.8, lh2)
+        # The tanks hold 520.0 t and the server refuses a gram more (live
+        # receipt, tick 3688), so the plans LOAD 414.06 / 90.2 / 15.73.
+        self.assertAlmostEqual(lox1 + lox2 + lch4 + lh2, 520.0, places=6)
+        self.assertLess(414.06 + 90.2 + 15.73, 520.0)
 
     def test_liftoff_thrust_to_weight(self):
         import atmosphere as atm
